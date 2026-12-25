@@ -1,0 +1,12 @@
+build/
+*.apk
+*.apk.idsig
+debug.keystore
+*.keystore
+assets/monaco/
+assets/pyodide/
+assets/php/
+assets/xterm/
+assets/java-stub.jar
+libs/
+res/mipmap-*/

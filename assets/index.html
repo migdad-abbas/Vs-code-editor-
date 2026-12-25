@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>VS Code Editor</title>
+<link rel="stylesheet" href="monaco/vs/editor/editor.main.css">
+<link rel="stylesheet" href="app.css?v=15">
+</head>
+<body>
+<div id="app">
+  <div id="titlebar">
+    <div class="menu-bar" role="menubar">
+      <button class="menu-btn" data-menu="file">File</button><button class="menu-btn" data-menu="edit">Edit</button><button class="menu-btn" data-menu="selection">Selection</button><button class="menu-btn" data-menu="view">View</button><button class="menu-btn" data-menu="go">Go</button><button class="menu-btn" data-menu="run">Run</button><button class="menu-btn" data-menu="terminal">Terminal</button><button class="menu-btn" data-menu="help">Help</button>
+    </div>
+    <div class="title-row">
+      <button id="command-center" title="Go to File">⌕ VS Code Editor</button>
+      <div class="title-actions">
+        <button id="btn-select" title="Select part of the code" aria-label="Select">✂ Select</button><button id="btn-select-all" title="Select All" aria-label="Select All">▦ Select All</button>
+        <button id="btn-save-file" title="Save file to Downloads">💾</button>
+        <button id="btn-export-zip" title="Export project ZIP">⤓</button>
+        <button id="btn-browser" title="Browser">🌐</button><button id="btn-fullscreen" title="Toggle Full Screen">⛶</button><button id="btn-codesnap" title="CodeSnap">📷</button><button id="btn-run" title="Run">▶</button>
+      </div>
+    </div>
+  </div>
+  <div id="zen-bar" class="hidden">
+    <span id="zen-file">index.html</span>
+    <span class="spacer"></span>
+    <button id="zen-select-all" title="Select All">▦</button>
+    <button id="zen-run" title="Run">▶ Run</button>
+    <button id="zen-exit" title="Exit Full Screen">⛶ Exit</button>
+  </div>
+  <div id="menu-dropdown" class="hidden" role="menu"></div>
+  <div id="workbench">
+    <div id="activitybar">
+      <button data-view="explorer" class="active" title="Explorer"><svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z M14 2v6h6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+      <button data-view="search" title="Search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15 15l6 6" stroke="currentColor" stroke-width="1.8"/></svg></button>
+      <button data-view="run" title="Run and Debug"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></button>
+      <button data-view="templates" title="Templates"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="13" y="3" width="8" height="8" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="13" width="8" height="8" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="13" y="13" width="8" height="8" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+      <button data-view="extensions" title="Extensions / Languages"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+      <button data-view="ssh" title="Remote - SSH"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 8l4 3-4 3M12 14h6M9 21h6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+      <div class="spacer"></div>
+      <button data-view="settings" title="Manage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.5 4.5l2 2M17.5 17.5l2 2M19.5 4.5l-2 2M6.5 17.5l-2 2" stroke="currentColor" stroke-width="1.7"/></svg></button>
+    </div>
+
+    <div id="sidebar">
+      <div class="sidebar-view" id="view-explorer">
+        <div class="sidebar-title">EXPLORER</div>
+        <div class="project-head"><span>⌄ WELCOME-PROJECT</span>
+          <span class="head-actions">
+            <button id="btn-new-file" title="New File">🗎+</button>
+            <button id="btn-new-folder" title="New Folder">🗀+</button>
+            <button id="btn-open-phone" title="Open from phone">📂</button>
+          </span>
+        </div>
+        <div id="file-tree"></div>
+        <input type="file" id="phone-file-input" multiple hidden>
+      </div>
+      <div class="sidebar-view hidden" id="view-search">
+        <div class="sidebar-title">SEARCH</div>
+        <input id="search-input" class="text-input" placeholder="Search in files">
+        <div id="search-results"></div>
+      </div>
+      <div class="sidebar-view hidden" id="view-run">
+        <div class="sidebar-title">RUN AND DEBUG</div>
+        <button class="big-btn" id="btn-run2">▶ Run Current File</button>
+        <p class="hint">HTML previews in the app browser.<br>Python (.py) runs with Pyodide.<br>PHP (.php) runs with php-wasm.<br>JavaScript (.js) runs and prints to Output.</p>
+        <p class="hint" id="runtime-status">Runtimes load only when you press Run.</p>
+      </div>
+      <div class="sidebar-view hidden" id="view-templates">
+        <div class="sidebar-title">TEMPLATES</div>
+        <div id="template-list"></div>
+      </div>
+      <div class="sidebar-view hidden" id="view-ssh">
+        <div class="sidebar-title">REMOTE - SSH</div>
+        <label class="fld">Host<input id="ssh-host" class="text-input" placeholder="192.168.1.10 or server.example.com" autocomplete="off"></label>
+        <label class="fld">Port<input id="ssh-port" class="text-input" type="number" value="22"></label>
+        <label class="fld">Username<input id="ssh-user" class="text-input" placeholder="kali" autocomplete="off"></label>
+        <div class="radio-row">
+          <label><input type="radio" name="ssh-auth" value="password" checked> Password</label>
+          <label><input type="radio" name="ssh-auth" value="key"> Private key</label>
+        </div>
+        <label class="fld" id="ssh-password-wrap">Password<input id="ssh-password" class="text-input" type="password" autocomplete="off"></label>
+        <div id="ssh-key-wrap" class="hidden">
+          <label class="fld">Private key<textarea id="ssh-key" class="text-input key-area" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"></textarea></label>
+          <label class="fld">Key passphrase (optional)<input id="ssh-passphrase" class="text-input" type="password" autocomplete="off"></label>
+        </div>
+        <button class="big-btn" id="btn-ssh-connect">Connect</button>
+        <button class="big-btn danger hidden" id="btn-ssh-disconnect">Disconnect</button>
+        <p class="hint" id="ssh-status">Not connected.</p>
+        <p class="hint">Password and key are kept in memory only and never saved. Host, port and username are remembered for quick reconnect. SSH needs internet and a machine with SSH enabled (your laptop/Kali or a VPS).</p>
+      </div>
+      <div class="sidebar-view hidden" id="view-extensions">
+        <div class="sidebar-title">EXTENSIONS / LANGUAGES</div>
+        <p class="hint">Download a language once (needs internet that one time), then it works fully offline. Python and PHP are built into the app.</p>
+        <div id="pack-list"></div>
+        <p class="hint" id="pack-total"></p>
+      </div>
+      <div class="sidebar-view hidden" id="view-settings">
+        <div class="sidebar-title">SETTINGS</div>
+        <label class="check"><input type="checkbox" id="set-wrap"> Word Wrap</label>
+        <label class="check"><input type="checkbox" id="set-minimap"> Minimap</label>
+        <label class="fld">Font size
+          <select id="set-font" class="text-input"><option>12</option><option>13</option><option selected>14</option><option>16</option><option>18</option></select>
+        </label>
+        <label class="fld">Theme
+          <select id="set-theme" class="text-input"><option value="vs-dark" selected>Dark Modern</option><option value="vs">Light Modern</option><option value="hc-black">High Contrast</option></select>
+        </label>
+        <button class="big-btn" id="btn-app-fullscreen">⛶ Toggle Full Screen</button>
+        <button class="big-btn" id="btn-suggest">Trigger Suggest (IntelliSense)</button>
+        <button class="big-btn danger" id="btn-reset">Reset Project</button>
+        <p class="hint">VS Code Editor 1.5 — personal offline build.<br>Python: Pyodide (stdlib only).<br>PHP: php-wasm 8.3 (plain PHP; Laravel/MySQL server do not run in-app).</p>
+      </div>
+    </div>
+
+    <div id="editor-area">
+      <div id="tabs"></div>
+      <div id="breadcrumbs"></div>
+      <div id="editor-wrap">
+        <div id="monaco"></div>
+        <div id="welcome" class="hidden">
+          <h1>VS Code Editor</h1>
+          <p class="welcome-sub">Editing evolved — on your phone, offline.</p>
+          <div class="welcome-grid">
+            <div><h3>Start</h3>
+              <a data-open="index.html">Open index.html…</a>
+              <a data-open="main.py">Run main.py (Python)…</a>
+              <a data-open="index.php">Run index.php (PHP)…</a>
+              <a id="welcome-new">New File…</a>
+            </div>
+            <div><h3>Try</h3>
+              <p>Type <code>h</code> in an HTML file — h1…h6 appear.<br>Press ▶ Run on <code>main.py</code> or <code>index.php</code>.<br>Use the monitor icon for Remote - SSH.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="bottom-panel" class="hidden">
+        <div id="panel-tabs">
+          <button data-panel="output" class="active">OUTPUT</button>
+          <button data-panel="terminal">TERMINAL</button>
+          <button data-panel="problems">PROBLEMS</button>
+          <span class="spacer"></span>
+          <button id="btn-clear-output" title="Clear">🗑</button>
+          <button id="btn-close-panel" title="Close Panel">✕</button>
+        </div>
+        <pre id="output"></pre>
+        <div id="terminal-wrap" class="hidden">
+          <div id="terminal"></div>
+          <div id="extra-keys">
+            <button data-key="esc">Esc</button><button data-key="tab">Tab</button><button data-key="ctrl" id="key-ctrl">Ctrl</button>
+            <button data-key="up">↑</button><button data-key="down">↓</button><button data-key="left">←</button><button data-key="right">→</button>
+            <button data-key="home">Home</button><button data-key="end">End</button><button data-key="pgup">PgUp</button><button data-key="pgdn">PgDn</button>
+            <button data-key="pipe">|</button><button data-key="slash">/</button><button data-key="dash">-</button><button data-key="tilde">~</button>
+          </div>
+        </div>
+        <pre id="problems" class="hidden">No problems have been detected in the workspace.</pre>
+      </div>
+    </div>
+  </div>
+  <div id="statusbar">
+    <span>⑂ main*</span><span id="sb-problems">ⓧ 0 ⚠ 0</span>
+    <span class="spacer"></span>
+    <span id="sb-ssh" class="hidden">SSH</span>
+    <span id="sb-pos">Ln 1, Col 1</span><span>Spaces: 4</span><span>UTF-8</span><span id="sb-lang">Plain Text</span>
+  </div>
+</div>
+
+<div id="preview" class="hidden">
+  <div id="preview-bar">
+    <button id="preview-back" title="Back">←</button>
+    <button id="preview-forward" title="Forward">→</button>
+    <button id="preview-home" title="Home">⌂</button>
+    <input id="preview-address" value="http://127.0.0.1:8000/" spellcheck="false">
+    <button id="preview-reload" title="Reload">⟳</button>
+    <button id="preview-fullscreen" title="Full Screen">⛶</button>
+    <button id="preview-external" title="Open in external browser">↗</button>
+    <button id="preview-close" title="Close">✕</button>
+  </div>
+  <div id="preview-note" class="hidden">If this page stays blank, the site blocks embedding. Tap ↗ to open it in your browser.</div>
+  <button id="preview-fs-exit" class="hidden" title="Exit Full Screen">⛶ Exit</button>
+  <iframe id="preview-frame" sandbox="allow-scripts allow-modals allow-forms"></iframe>
+</div>
+
+<div id="modal" class="hidden">
+  <div id="modal-box">
+    <h3 id="modal-title"></h3>
+    <p id="modal-text"></p>
+    <input id="modal-input" class="text-input hidden">
+    <div id="modal-actions">
+      <button id="modal-cancel">Cancel</button>
+      <button id="modal-ok" class="primary">OK</button>
+    </div>
+  </div>
+</div>
+<div id="codesnap" class="hidden">
+  <div id="codesnap-box">
+    <div id="codesnap-head"><b>CodeSnap</b><span id="codesnap-subtitle"></span><span class="spacer"></span><button id="codesnap-close">✕</button></div>
+    <div id="codesnap-preview-wrap"><canvas id="codesnap-canvas"></canvas></div>
+    <div id="codesnap-controls">
+      <div class="snap-gradients">
+        <button data-grad="0" class="grad g0"></button><button data-grad="1" class="grad g1"></button>
+        <button data-grad="2" class="grad g2"></button><button data-grad="3" class="grad g3"></button>
+        <button data-grad="4" class="grad g4"></button>
+      </div>
+      <label class="check" style="margin:4px 0"><input type="checkbox" id="snap-lines" checked> Line numbers</label>
+      <label class="fld" style="margin:0">Padding <input type="range" id="snap-padding" min="16" max="72" value="40"></label>
+    </div>
+    <div id="codesnap-actions">
+      <button id="snap-save" class="pack-btn">Save PNG</button>
+      <button id="snap-share" class="pack-btn">Share</button>
+    </div>
+  </div>
+</div>
+<div id="touch-toolbar" class="hidden" role="toolbar" aria-label="Selection actions">
+  <button data-touch-action="select-all">Select All</button>
+  <button data-touch-action="copy">Copy</button>
+  <button data-touch-action="cut">Cut</button>
+  <button data-touch-action="paste">Paste</button>
+  <button data-touch-action="codesnap" title="CodeSnap selected code">📷</button>
+  <button data-touch-action="done" class="hidden">Done</button>
+</div>
+<div id="select-handles" class="hidden"><div class="select-handle" id="handle-start"></div><div class="select-handle" id="handle-end"></div></div>
+<div id="toast" class="hidden"></div>
+
+<script src="monaco/vs/loader.js"></script>
+<script src="app.js?v=15"></script>
+</body>
+</html>
