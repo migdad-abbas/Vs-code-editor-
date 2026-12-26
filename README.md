@@ -1,6 +1,6 @@
 # VS Code Editor for Android — by Migdad Abbas
 
-**Download the APK:** [VSCode-Editor.apk (v1.8)](https://github.com/migdad-abbas/Vs-code-editor-/releases/download/1.8/VSCode-Editor.apk) · [All releases](https://github.com/migdad-abbas/Vs-code-editor-/releases)
+**Download the APK:** [VSCode-Editor.apk (v1.8)](https://github.com/migdad-abbas/Vs-code-editor-/releases/download/v1.8/VSCode-Editor.apk) · [All releases](https://github.com/migdad-abbas/Vs-code-editor-/releases)
 
 A free VS Code-style code editor app for Android phones: Monaco editor, IntelliSense suggestions, run Python and PHP offline inside the app, downloadable language packs for C/C++, Java and Go, integrated browser, CodeSnap, SSH terminal and templates. Code anywhere — no laptop needed.
 
