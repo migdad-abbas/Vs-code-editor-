@@ -5,9 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>VS Code Editor</title>
 <link rel="stylesheet" href="monaco/vs/editor/editor.main.css">
-<link rel="stylesheet" href="app.css?v=15">
+<link rel="stylesheet" href="app.css?v=21">
 </head>
 <body>
+<div id="splash" role="status" aria-label="VS Code by Migdad Abbas loading">
+  <div class="splash-glow"></div>
+  <div class="splash-inner">
+    <div class="splash-logo" aria-hidden="true"><span>&lt;/&gt;</span></div>
+    <h1 class="splash-title">VS Code</h1>
+    <div class="splash-by">by Migdad Abbas</div>
+    <p class="splash-tagline">Code anywhere.</p>
+    <div class="splash-bar" aria-hidden="true"><span></span></div>
+  </div>
+  <div class="splash-made">Made by Migdad Abbas</div>
+</div>
 <div id="app">
   <div id="titlebar">
     <div class="menu-bar" role="menubar">
@@ -17,9 +28,9 @@
       <button id="command-center" title="Go to File">⌕ VS Code Editor</button>
       <div class="title-actions">
         <button id="btn-select" title="Select part of the code" aria-label="Select">✂ Select</button><button id="btn-select-all" title="Select All" aria-label="Select All">▦ Select All</button>
-        <button id="btn-save-file" title="Save file to Downloads">💾</button>
-        <button id="btn-export-zip" title="Export project ZIP">⤓</button>
-        <button id="btn-browser" title="Browser">🌐</button><button id="btn-fullscreen" title="Toggle Full Screen">⛶</button><button id="btn-codesnap" title="CodeSnap">📷</button><button id="btn-run" title="Run">▶</button>
+        <button id="btn-save-file" class="icon-btn" title="Save file to Downloads" aria-label="Save file to Downloads"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg></button>
+        <button id="btn-export-zip" class="icon-btn" title="Export project ZIP" aria-label="Export project ZIP"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg></button>
+        <button id="btn-browser" class="icon-btn" title="Browser" aria-label="Browser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></button><button id="btn-fullscreen" title="Toggle Full Screen">⛶</button><button id="btn-codesnap" class="icon-btn" title="CodeSnap" aria-label="CodeSnap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></button><button id="btn-run" title="Run">▶</button>
       </div>
     </div>
   </div>
@@ -39,6 +50,7 @@
       <button data-view="templates" title="Templates"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="13" y="3" width="8" height="8" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="13" width="8" height="8" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="13" y="13" width="8" height="8" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
       <button data-view="extensions" title="Extensions / Languages"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
       <button data-view="ssh" title="Remote - SSH"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 8l4 3-4 3M12 14h6M9 21h6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+      <button data-view="ai" title="AI Chat (Gemini free / Claude / Custom API)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg></button>
       <div class="spacer"></div>
       <button data-view="settings" title="Manage"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.5 4.5l2 2M17.5 17.5l2 2M19.5 4.5l-2 2M6.5 17.5l-2 2" stroke="currentColor" stroke-width="1.7"/></svg></button>
     </div>
@@ -90,6 +102,82 @@
         <p class="hint" id="ssh-status">Not connected.</p>
         <p class="hint">Password and key are kept in memory only and never saved. Host, port and username are remembered for quick reconnect. SSH needs internet and a machine with SSH enabled (your laptop/Kali or a VPS).</p>
       </div>
+      <div class="sidebar-view hidden" id="view-ai">
+        <div class="sidebar-title ai-title"><span>AI CHAT</span><span class="spacer"></span>
+          <button id="ai-clear" title="Clear chat" aria-label="Clear chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>
+        </div>
+        <details id="ai-settings">
+          <summary>AI Settings — Gemini free / Claude / Custom API</summary>
+          <label class="fld">Provider
+            <select id="ai-provider" class="text-input">
+              <option value="gemini" selected>Gemini (Free)</option>
+              <option value="claude">Claude (Paid)</option>
+              <option value="custom">Custom API (OpenAI-compatible)</option>
+            </select>
+          </label>
+          <div id="ai-gemini-settings">
+            <label class="fld">Gemini API key (free)<span class="ai-key-row"><input id="ai-gemini-key" class="text-input" type="password" placeholder="Paste your free Gemini key" autocomplete="off" spellcheck="false"><button id="ai-gemini-show" class="ai-mini-btn" title="Show / hide key">Show</button></span></label>
+            <label class="fld">Model
+              <select id="ai-gemini-model" class="text-input">
+                <option value="gemini-3.5-flash-lite" selected>Gemini 3.5 Flash-Lite (free, more daily requests)</option>
+                <option value="gemini-3.8-flash">Gemini 3.8 Flash (free, stronger, fewer requests)</option>
+                <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite (older)</option>
+              </select>
+            </label>
+            <button class="big-btn" id="ai-get-key">Get free Gemini key</button>
+            <p class="hint">Free key: open the button above, sign in, press Create API key, copy it and paste it here. No card needed. The key is saved only on this phone and sent only to Google.</p>
+          </div>
+          <div id="ai-claude-settings" class="hidden">
+            <label class="fld">Claude API key (paid)<span class="ai-key-row"><input id="ai-claude-key" class="text-input" type="password" placeholder="Paste your Claude key" autocomplete="off" spellcheck="false"><button id="ai-claude-show" class="ai-mini-btn" title="Show / hide key">Show</button></span></label>
+            <label class="fld">Model
+              <select id="ai-claude-model" class="text-input">
+                <option value="claude-sonnet-5-6" selected>Claude Sonnet 5.6 (paid)</option>
+                <option value="claude-haiku-5-5">Claude Haiku 5.5 (paid, cheaper)</option>
+              </select>
+            </label>
+            <p class="hint">Claude needs a paid API key with credit from Anthropic Console. A Claude subscription alone does not include an API key.</p>
+          </div>
+          <div id="ai-custom-settings" class="hidden">
+            <label class="fld">Preset (example only — edit freely)
+              <select id="ai-custom-preset" class="text-input">
+                <option value="">Choose an example…</option>
+                <option value="openai">OpenAI</option>
+                <option value="deepseek">DeepSeek</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="groq">Groq</option>
+                <option value="ollama">Ollama (local / your laptop)</option>
+              </select>
+            </label>
+            <label class="fld">Base URL<input id="ai-custom-base" class="text-input" placeholder="https://api.example.com/v1" autocomplete="off" spellcheck="false" inputmode="url"></label>
+            <label class="fld">API key<span class="ai-key-row"><input id="ai-custom-key" class="text-input" type="password" placeholder="Paste your API key" autocomplete="off" spellcheck="false"><button id="ai-custom-show" class="ai-mini-btn" title="Show / hide key">Show</button></span></label>
+            <label class="fld">Model name<input id="ai-custom-model" class="text-input" placeholder="model-name" autocomplete="off" spellcheck="false"></label>
+            <button class="big-btn" id="ai-custom-test">Test connection</button>
+            <p class="hint" id="ai-custom-status"></p>
+            <p class="hint">For any OpenAI-compatible API: the app sends POST {Base URL}/chat/completions with your key as a Bearer token. Examples: OpenAI https://api.openai.com/v1 · DeepSeek https://api.deepseek.com/v1 · OpenRouter https://openrouter.ai/api/v1 · Groq https://api.groq.com/openai/v1 · Ollama on your laptop http://192.168.1.10:11434/v1 (key can stay empty for Ollama). The key is saved only on this phone and sent only to the Base URL you wrote. Some providers block app/browser access (CORS) — then the test will say so.</p>
+          </div>
+          <button class="big-btn danger" id="ai-remove-key">Remove saved key</button>
+        </details>
+        <details id="ai-mcp">
+          <summary>MCP Servers (tools for the AI)</summary>
+          <p class="hint">Add a <b>remote</b> MCP server by URL (Streamable HTTP). Local/stdio MCP servers cannot run inside this phone app. Enabled tools are offered to the AI during chat, and every tool call is shown in the chat.</p>
+          <label class="fld">Server name<input id="mcp-name" class="text-input" placeholder="My MCP server" autocomplete="off" spellcheck="false"></label>
+          <label class="fld">Server URL<input id="mcp-url" class="text-input" placeholder="https://example.com/mcp" autocomplete="off" spellcheck="false" inputmode="url"></label>
+          <label class="fld">Auth token (optional)<input id="mcp-token" class="text-input" type="password" placeholder="Bearer token, if the server needs one" autocomplete="off" spellcheck="false"></label>
+          <button class="big-btn" id="mcp-add">Add + Connect</button>
+          <div id="mcp-list"></div>
+        </details>
+        <div id="ai-context" class="hint"></div>
+        <div id="ai-messages"></div>
+        <div id="ai-quick">
+          <button data-ai-quick="explain">Explain Code</button>
+          <button data-ai-quick="fix">Fix Errors</button>
+          <button data-ai-quick="generate">Generate Code</button>
+        </div>
+        <div id="ai-input-row">
+          <textarea id="ai-input" rows="2" placeholder="Ask the AI about your code…"></textarea>
+          <button id="ai-send" title="Send" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg></button>
+        </div>
+      </div>
       <div class="sidebar-view hidden" id="view-extensions">
         <div class="sidebar-title">EXTENSIONS / LANGUAGES</div>
         <p class="hint">Download a language once (needs internet that one time), then it works fully offline. Python and PHP are built into the app.</p>
@@ -109,7 +197,7 @@
         <button class="big-btn" id="btn-app-fullscreen">⛶ Toggle Full Screen</button>
         <button class="big-btn" id="btn-suggest">Trigger Suggest (IntelliSense)</button>
         <button class="big-btn danger" id="btn-reset">Reset Project</button>
-        <p class="hint">VS Code Editor 1.5 — personal offline build.<br>Python: Pyodide (stdlib only).<br>PHP: php-wasm 8.3 (plain PHP; Laravel/MySQL server do not run in-app).</p>
+        <p class="hint">VS Code by Migdad Abbas — version 2.0<br>Made by Migdad Abbas · personal offline build.<br>Python: Pyodide (stdlib only).<br>PHP: php-wasm 8.3 (plain PHP; Laravel/MySQL server do not run in-app).</p>
       </div>
     </div>
 
@@ -119,7 +207,8 @@
       <div id="editor-wrap">
         <div id="monaco"></div>
         <div id="welcome" class="hidden">
-          <h1>VS Code Editor</h1>
+          <div class="welcome-logo" aria-hidden="true">&lt;/&gt;</div>
+          <h1>VS Code <span class="welcome-by">by Migdad Abbas</span></h1>
           <p class="welcome-sub">Editing evolved — on your phone, offline.</p>
           <div class="welcome-grid">
             <div><h3>Start</h3>
@@ -135,17 +224,35 @@
         </div>
       </div>
       <div id="bottom-panel" class="hidden">
+        <div id="panel-resize" title="Drag to resize panel" aria-label="Drag to resize panel"><span></span></div>
         <div id="panel-tabs">
           <button data-panel="output" class="active">OUTPUT</button>
           <button data-panel="terminal">TERMINAL</button>
           <button data-panel="problems">PROBLEMS</button>
           <span class="spacer"></span>
-          <button id="btn-clear-output" title="Clear">🗑</button>
+          <button id="btn-clear-output" class="icon-btn" title="Clear output" aria-label="Clear output"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>
           <button id="btn-close-panel" title="Close Panel">✕</button>
         </div>
         <pre id="output"></pre>
         <div id="terminal-wrap" class="hidden">
-          <div id="terminal"></div>
+          <div id="term-mode-row">
+            <button id="term-mode-workspace" class="active">Workspace Terminal</button>
+            <button id="term-mode-ssh">SSH Terminal</button>
+            <span class="spacer"></span>
+            <span id="term-mode-note">Project files only — not the Android OS shell</span>
+          </div>
+          <div id="ws-terminal">
+            <div id="ws-term-output" aria-label="Workspace terminal output"></div>
+            <div id="ws-term-input-row">
+              <span id="ws-term-prompt">~/project $</span>
+              <input id="ws-term-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type a command — try: help">
+              <button id="ws-term-history" title="Previous command" aria-label="Previous command">↑</button>
+              <button id="ws-term-history-down" title="Next command" aria-label="Next command">↓</button>
+              <button id="ws-term-tab" title="Complete name" aria-label="Complete name">Tab</button>
+              <button id="ws-term-ctrlc" title="Interrupt (Ctrl+C)" aria-label="Interrupt">Ctrl+C</button>
+            </div>
+          </div>
+          <div id="terminal" class="hidden"></div>
           <div id="extra-keys">
             <button data-key="esc">Esc</button><button data-key="tab">Tab</button><button data-key="ctrl" id="key-ctrl">Ctrl</button>
             <button data-key="up">↑</button><button data-key="down">↓</button><button data-key="left">←</button><button data-key="right">→</button>
@@ -153,7 +260,7 @@
             <button data-key="pipe">|</button><button data-key="slash">/</button><button data-key="dash">-</button><button data-key="tilde">~</button>
           </div>
         </div>
-        <pre id="problems" class="hidden">No problems have been detected in the workspace.</pre>
+        <div id="problems" class="hidden"><div class="problems-empty">No problems have been detected in the workspace.</div></div>
       </div>
     </div>
   </div>
@@ -187,6 +294,7 @@
     <p id="modal-text"></p>
     <input id="modal-input" class="text-input hidden">
     <div id="modal-actions">
+      <button id="modal-extra" class="hidden">Extra</button>
       <button id="modal-cancel">Cancel</button>
       <button id="modal-ok" class="primary">OK</button>
     </div>
@@ -197,11 +305,13 @@
     <div id="codesnap-head"><b>CodeSnap</b><span id="codesnap-subtitle"></span><span class="spacer"></span><button id="codesnap-close">✕</button></div>
     <div id="codesnap-preview-wrap"><canvas id="codesnap-canvas"></canvas></div>
     <div id="codesnap-controls">
+      <label class="fld snap-title-fld">Title <input id="snap-title" class="text-input" placeholder="File name in the image" autocomplete="off" spellcheck="false"></label>
       <div class="snap-gradients">
         <button data-grad="0" class="grad g0"></button><button data-grad="1" class="grad g1"></button>
         <button data-grad="2" class="grad g2"></button><button data-grad="3" class="grad g3"></button>
         <button data-grad="4" class="grad g4"></button>
       </div>
+      <label class="fld snap-colors-fld">Background colors <span class="snap-color-row"><input type="color" id="snap-color1" value="#667eea" title="Gradient start color"><input type="color" id="snap-color2" value="#764ba2" title="Gradient end color"></span></label>
       <label class="check" style="margin:4px 0"><input type="checkbox" id="snap-lines" checked> Line numbers</label>
       <label class="fld" style="margin:0">Padding <input type="range" id="snap-padding" min="16" max="72" value="40"></label>
     </div>
@@ -216,13 +326,13 @@
   <button data-touch-action="copy">Copy</button>
   <button data-touch-action="cut">Cut</button>
   <button data-touch-action="paste">Paste</button>
-  <button data-touch-action="codesnap" title="CodeSnap selected code">📷</button>
+  <button data-touch-action="codesnap" class="icon-btn" title="CodeSnap selected code" aria-label="CodeSnap selected code"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></button>
   <button data-touch-action="done" class="hidden">Done</button>
 </div>
 <div id="select-handles" class="hidden"><div class="select-handle" id="handle-start"></div><div class="select-handle" id="handle-end"></div></div>
 <div id="toast" class="hidden"></div>
 
 <script src="monaco/vs/loader.js"></script>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>

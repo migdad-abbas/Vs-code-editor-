@@ -32,8 +32,8 @@ echo "== aapt2 link"
   --auto-add-overlay \
   --min-sdk-version 24 \
   --target-sdk-version 34 \
-  --version-code 6 \
-  --version-name 1.5
+  --version-code 12 \
+  --version-name 2.1
 
 echo "== javac"
 find "$SRC/src" -name '*.java' > "$BUILD/sources.txt"

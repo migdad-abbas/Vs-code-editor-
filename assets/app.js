@@ -1,6 +1,11 @@
 'use strict';
 /* VS Code Editor — personal offline Android build */
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const CAMERA_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>';
+const TRASH_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
+const GLOBE_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>';
+const DOWNLOAD_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>';
+const SAVE_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>';
 const LS_KEY='vscode-android-v1';
 
 const SEED_FILES={
@@ -96,6 +101,7 @@ const MENUS={
     {label:'Search',action:()=>openView('search')},
     {label:'Extensions / Languages',action:()=>openView('extensions')},
     {label:'Templates',action:()=>openView('templates')},
+    {label:'AI Chat',hint:'Gemini / Custom API',action:()=>openView('ai')},
     {label:'Browser',action:openBrowserHome},
     {sep:true},
     {label:'Terminal',action:()=>showPanel('terminal')},
@@ -126,13 +132,13 @@ const MENUS={
   ],
   run:()=>[
     {label:'Run Current File',hint:'▶',action:runCurrent},
-    {label:'Run Online',hint:'🌐',action:runOnlineCurrent},
+    {label:'Run Online',hint:'online',action:runOnlineCurrent},
     {sep:true},
     {label:'Open Browser',action:openBrowserHome},
-    {label:'CodeSnap',hint:'📷',action:openCodeSnap},
+    {label:'CodeSnap',action:openCodeSnap},
   ],
   terminal:()=>[
-    {label:'New Terminal',action:()=>{ showPanel('terminal'); ensureTerminal(); toast('Terminal ready — connect via Remote - SSH'); }},
+    {label:'New Terminal',action:()=>{ showPanel('terminal'); setTermMode('workspace'); const i=$('#ws-term-input'); if(i) i.focus(); }},
     {label:'Toggle Terminal',action:toggleTerminalPanel},
     {sep:true},
     {label:'Remote - SSH',action:()=>openView('ssh')},
@@ -146,8 +152,8 @@ const MENUS={
     }},
     {sep:true},
     {label:'About VS Code Editor',action:()=>showModal({
-      title:'VS Code Editor 1.5',
-      text:'Personal offline Android build.\n\nPython (Pyodide) and PHP (php-wasm 8.3) run inside the app. Download language packs once in Extensions, then they work offline. C#/Rust/Kotlin/Ruby run online.\n\nMenus: File · Edit · Selection · View · Go · Run · Terminal · Help — tap any menu at the top.',
+      title:'VS Code by Migdad Abbas 2.1',
+      text:'Made by Migdad Abbas.\nPersonal offline Android build.\n\nPython (Pyodide) and PHP (php-wasm 8.3) run inside the app. Download language packs once in Extensions, then they work offline. C#/Rust/Kotlin/Ruby run online.\n\nAI Chat (sparkle icon): free Gemini with your own free key, optional paid Claude, Custom API (OpenAI-compatible, your own key), and remote MCP tools.\n\nWorkspace Terminal: type commands (help, ls, cd, run main.py…) on your project files. Code checker marks errors with a red line and lists them in Problems before you run.\n\nMenus: File · Edit · Selection · View · Go · Run · Terminal · Help — tap any menu at the top.',
       ok:'OK'})},
   ],
 };
@@ -177,10 +183,13 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeMenu(); });
 
 
 let modalResolve=null;
-function showModal({title,text='',input=null,ok='OK',cancel='Cancel'}){
+function showModal({title,text='',input=null,ok='OK',cancel='Cancel',extra=null}){
   return new Promise(res=>{
     modalResolve=res;
     $('#modal-title').textContent=title; $('#modal-text').textContent=text;
+    const extraBtn=$('#modal-extra');
+    if(extra){ extraBtn.textContent=extra; extraBtn.classList.remove('hidden'); }
+    else extraBtn.classList.add('hidden');
     const inp=$('#modal-input');
     if(input!==null){ inp.classList.remove('hidden'); inp.value=input; setTimeout(()=>{inp.focus();inp.select();},50); }
     else inp.classList.add('hidden');
@@ -191,6 +200,7 @@ function showModal({title,text='',input=null,ok='OK',cancel='Cancel'}){
 function closeModal(val){ $('#modal').classList.add('hidden'); if(modalResolve){const r=modalResolve;modalResolve=null;r(val);} }
 $('#modal-ok').onclick=()=>{ const inp=$('#modal-input'); closeModal(inp.classList.contains('hidden')?true:inp.value); };
 $('#modal-cancel').onclick=()=>closeModal(null);
+$('#modal-extra').onclick=()=>closeModal('extra');
 $('#modal-input').addEventListener('keydown',e=>{ if(e.key==='Enter') $('#modal-ok').click(); });
 
 const LANGS={html:'html',htm:'html',css:'css',scss:'scss',js:'javascript',mjs:'javascript',ts:'typescript',json:'json',php:'php',blade:'php',py:'python',java:'java',sql:'sql',md:'markdown',xml:'xml',yml:'yaml',yaml:'yaml',sh:'shell',lua:'lua',rb:'ruby',kt:'kotlin',kts:'kotlin',c:'c',cpp:'cpp',cs:'csharp',go:'go',rs:'rust',txt:'plaintext'};
@@ -224,9 +234,9 @@ function renderTree(){
       const row=document.createElement('div'); row.className='tree-row'+(state.active===path?' selected':'');
       row.style.paddingLeft=(10+depth*14)+'px';
       row.innerHTML='<span class="fi" style="color:'+color+'">'+esc(ic)+'</span><span>'+esc(name)+'</span>'+
-        '<span class="row-actions"><button data-act="rename" title="Rename">✎</button><button data-act="delete" title="Delete">🗑</button></span>';
+        '<span class="row-actions"><button data-act="rename" title="Rename">✎</button><button data-act="delete" title="Delete" aria-label="Delete">'+TRASH_SVG+'</button></span>';
       row.onclick=e=>{
-        const act=e.target.dataset&&e.target.dataset.act;
+        const actBtn=e.target.closest?e.target.closest('[data-act]'):null; const act=actBtn&&actBtn.dataset.act;
         if(act==='rename'){ renameFile(path); return; }
         if(act==='delete'){ deleteFile(path); return; }
         openFile(path);
@@ -328,12 +338,14 @@ function activate(path){
     models[path].onDidChangeContent(()=>{
       state.files[path]=models[path].getValue();
       dirty.add(path); save(); renderTabs();
+      if(typeof scheduleCheck==='function') scheduleCheck(path);
       clearTimeout(models[path]._dt);
       models[path]._dt=setTimeout(()=>{ dirty.delete(path); renderTabs(); },900);
     });
   }
   editor.setModel(models[path]);
   editor.focus();
+  if(typeof scheduleCheck==='function') scheduleCheck(path);
 }
 
 /* ---------- Sidebar / panels ---------- */
@@ -345,6 +357,7 @@ function setSidebar(open){
 function showView(view){
   if(currentView===view && sidebarOpen){ setSidebar(false); return; }
   currentView=view; setSidebar(true);
+  $('#sidebar').classList.toggle('ai-wide',view==='ai');
   $$('#activitybar button[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
   $$('.sidebar-view').forEach(v=>v.classList.add('hidden'));
   $('#view-'+view).classList.remove('hidden');
@@ -357,15 +370,61 @@ function showPanel(which){
   $('#output').classList.toggle('hidden',which!=='output');
   $('#terminal-wrap').classList.toggle('hidden',which!=='terminal');
   $('#problems').classList.toggle('hidden',which!=='problems');
-  if(which==='terminal') ensureTerminal();
+  if(which==='terminal'){ if(typeof initWorkspaceTerminal==='function') initWorkspaceTerminal(); if(termMode==='ssh') ensureTerminal(); }
   if(editor) setTimeout(()=>editor.layout(),30);
 }
 $$('#panel-tabs button[data-panel]').forEach(b=>b.onclick=()=>showPanel(b.dataset.panel));
 $('#btn-close-panel').onclick=()=>{ $('#bottom-panel').classList.add('hidden'); if(editor) setTimeout(()=>editor.layout(),30); };
-$('#btn-clear-output').onclick=()=>{ $('#output').innerHTML=''; };
+$('#btn-clear-output').onclick=()=>{ $('#output').innerHTML=''; runStatusSpan=null; };
+/* Drag the handle on the panel's top edge to resize OUTPUT/TERMINAL/
+   PROBLEMS. Height persists; double-tap toggles tall/restore. */
+(function initPanelResize(){
+  const panel=$('#bottom-panel'),handle=$('#panel-resize');
+  if(!panel||!handle) return;
+  const KEY='vscode-panel-height';
+  const clamp=h=>Math.round(Math.min(Math.max(180,window.innerHeight-190),Math.max(110,h)));
+  const apply=h=>{ panel.style.height=clamp(h)+'px'; if(editor) editor.layout(); if(typeof fitTerminal==='function') fitTerminal(); };
+  try{ const saved=parseInt(localStorage.getItem(KEY),10); if(saved>0) apply(saved); }catch(e){}
+  let startY=0,startH=0,dragging=false,lastTap=0,restoreH=0;
+  handle.addEventListener('pointerdown',e=>{
+    const now=Date.now();
+    if(now-lastTap<380){ /* double-tap: tall <-> restore */
+      lastTap=0;
+      if(panel.offsetHeight>window.innerHeight*0.6){ apply(restoreH||Math.round(window.innerHeight*0.42)); }
+      else{ restoreH=panel.offsetHeight; apply(window.innerHeight-190); }
+      try{ localStorage.setItem(KEY,String(panel.offsetHeight)); }catch(_){}
+      e.preventDefault(); return;
+    }
+    lastTap=now; dragging=true; startY=e.clientY; startH=panel.offsetHeight;
+    handle.classList.add('dragging');
+    try{ handle.setPointerCapture(e.pointerId); }catch(_){}
+    e.preventDefault();
+  });
+  handle.addEventListener('pointermove',e=>{ if(dragging) apply(startH+(startY-e.clientY)); });
+  const end=()=>{ if(!dragging) return; dragging=false; handle.classList.remove('dragging');
+    try{ localStorage.setItem(KEY,String(panel.offsetHeight)); }catch(_){} };
+  handle.addEventListener('pointerup',end);
+  handle.addEventListener('pointercancel',end);
+  window.addEventListener('resize',()=>{ if(panel.style.height&&!panel.classList.contains('hidden')&&panel.offsetHeight>0) apply(panel.offsetHeight); });
+  window.__panelResize={apply,clamp};
+})();
 /* Top menus are wired at the end of this file (Menu bar section). */
 
+/* Transient run status ("Compiling…"): shown while a program runs and
+   removed as soon as real program output arrives — never a permanent
+   log line. Output shows the program's own output only. */
+let runStatusSpan=null;
+function clearRunStatus(){ if(runStatusSpan){ runStatusSpan.remove(); runStatusSpan=null; } }
+function setRunStatus(text){
+  clearRunStatus(); if(!text) return;
+  const o=$('#output');
+  runStatusSpan=document.createElement('span');
+  runStatusSpan.className='sys run-status';
+  runStatusSpan.textContent=text+'\n';
+  o.appendChild(runStatusSpan); o.scrollTop=o.scrollHeight;
+}
 function out(text,cls){
+  clearRunStatus();
   const o=$('#output');
   const span=document.createElement('span'); if(cls) span.className=cls;
   span.textContent=text; o.appendChild(span); o.scrollTop=o.scrollHeight;
@@ -609,7 +668,9 @@ function initMonaco(){
       },80);
     });
     activate(state.active);
+    dismissSplash();
   },function(err){
+    dismissSplash();
     $('#welcome').classList.remove('hidden');
     toast('Editor failed to load: '+(err&&err.message||err));
   });
@@ -697,40 +758,47 @@ function loadScript(src){
     document.head.appendChild(s);
   });
 }
+async function ensurePyodide(){
+  if(pyodide) return pyodide;
+  if(!pyLoading){
+    setRunStatus('Loading Python…');
+    $('#runtime-status').textContent='Loading Python…';
+    pyLoading=(async()=>{
+      await loadScript('pyodide/pyodide.js');
+      const py=await loadPyodide({indexURL:'pyodide/'});
+      py.setStdout({batched:s=>outLine(s)});
+      py.setStderr({batched:s=>outLine(s,'err')});
+      py.globals.set('__js_input',msg=>{
+        const v=window.prompt(msg||'Input:','');
+        return v===null?'':v;
+      });
+      await py.runPythonAsync('import builtins\nbuiltins.input=lambda prompt="": __js_input(str(prompt))');
+      return py;
+    })();
+  }
+  try{ pyodide=await pyLoading; }
+  catch(e){ pyLoading=null; throw e; }
+  $('#runtime-status').textContent='Python ready (Pyodide, stdlib only).';
+  return pyodide;
+}
 async function runPython(code,path){
   showPanel('output');
-  if(!pyodide){
-    if(!pyLoading){
-      outLine('Loading Python runtime (Pyodide)… first run takes a few seconds.','sys');
-      $('#runtime-status').textContent='Loading Python…';
-      pyLoading=(async()=>{
-        await loadScript('pyodide/pyodide.js');
-        const py=await loadPyodide({indexURL:'pyodide/'});
-        py.setStdout({batched:s=>outLine(s)});
-        py.setStderr({batched:s=>outLine(s,'err')});
-        py.globals.set('__js_input',msg=>{
-          const v=window.prompt(msg||'Input:','');
-          return v===null?'':v;
-        });
-        await py.runPythonAsync('import builtins\nbuiltins.input=lambda prompt="": __js_input(str(prompt))');
-        return py;
-      })();
-    }
-    try{ pyodide=await pyLoading; }
-    catch(e){ pyLoading=null; outLine('Python runtime failed to load: '+e.message,'err'); return; }
-    $('#runtime-status').textContent='Python ready (Pyodide, stdlib only).';
-  }
-  outLine('$ python '+path,'sys');
+  try{ await ensurePyodide(); }
+  catch(e){ outLine('Python runtime failed to load: '+e.message,'err'); return; }
+  setRunStatus('Running…');
   try{
-    await pyodide.runPythonAsync(code);
-    outLine('[Process exited with code 0]','sys');
+    /* Fresh globals per run so classes/functions/variables from a previous
+       run never leak into the next one (imports stay cached, input() stays). */
+    const freshGlobals=pyodide.toPy({__name__:'__main__'});
+    try{ await pyodide.runPythonAsync(code,{globals:freshGlobals}); }
+    finally{ freshGlobals.destroy(); }
+    clearRunStatus();
   }catch(e){
     outLine(String(e.message||e),'err');
-    outLine('[Process exited with code 1]','sys');
   }
 }
 
-let phpRuntime=null,phpLoading=null;
+let phpRuntime=null,phpLoading=null,phpHasRun=false;
 /* PHP-in-Browser helpers (pure; unit-checked in Node) */
 function phpAddress(path){ return 'http://127.0.0.1:8000/'+path; }
 function isLaravelPhp(code,path){ return path.includes('laravel/')||code.includes('Illuminate'); }
@@ -772,49 +840,59 @@ function phpResultPage(output,errors,path){
   if(errors&&errors.trim()) text+=(text&&!text.endsWith('\n')?'\n':'')+errors;
   return phpTextPage(text,path);
 }
+async function ensurePhp(){
+  if(phpRuntime) return phpRuntime;
+  if(!phpLoading){
+    setRunStatus('Loading PHP…');
+    $('#runtime-status').textContent='Loading PHP…';
+    phpLoading=(async()=>{
+      const {PhpBase}=await import('./php/PhpBase.mjs');
+      const php=new PhpBase(import('./php/php8.3-web.mjs'),{
+        version:'8.3',autoTransaction:false,
+        locateFile:p=>new URL('php/'+p,location.href).href
+      });
+      php._out=''; php._err='';
+      php.addEventListener('output',e=>{ php._out+=e.detail[0]; });
+      php.addEventListener('error',e=>{ php._err+=e.detail[0]; });
+      await php.binary;
+      return php;
+    })();
+  }
+  try{ phpRuntime=await phpLoading; }
+  catch(e){ phpLoading=null; throw e; }
+  $('#runtime-status').textContent='PHP 8.3 ready (php-wasm).';
+  return phpRuntime;
+}
 async function runPhp(code,path,opts){
   opts=opts||{};
   showPanel('output');
   const address=phpAddress(path);
   /* Always show the run in the integrated Browser, starting with a loading page.
-     The result replaces the loading entry so Back does not return to it. */
-  showPreview(phpLoadingPage(path),address,{replace:!!opts.replaceHistory});
-  if(!phpRuntime){
-    if(!phpLoading){
-      outLine('Loading PHP runtime (php-wasm 8.3)… first run takes a few seconds.','sys');
-      $('#runtime-status').textContent='Loading PHP…';
-      phpLoading=(async()=>{
-        const {PhpBase}=await import('./php/PhpBase.mjs');
-        const php=new PhpBase(import('./php/php8.3-web.mjs'),{
-          version:'8.3',autoTransaction:false,
-          locateFile:p=>new URL('php/'+p,location.href).href
-        });
-        php._out=''; php._err='';
-        php.addEventListener('output',e=>{ php._out+=e.detail[0]; });
-        php.addEventListener('error',e=>{ php._err+=e.detail[0]; });
-        await php.binary;
-        return php;
-      })();
-    }
-    try{ phpRuntime=await phpLoading; }
-    catch(e){
-      phpLoading=null;
-      outLine('PHP runtime failed to load: '+e.message,'err');
-      showPreview(phpErrorPage('PHP runtime failed to load: '+e.message,path),address,{replace:true});
-      return;
-    }
-    $('#runtime-status').textContent='PHP 8.3 ready (php-wasm).';
+     The result replaces the loading entry so Back does not return to it.
+     From the workspace terminal, output stays in the terminal instead. */
+  if(!opts.terminal) showPreview(phpLoadingPage(path),address,{replace:!!opts.replaceHistory});
+  try{ await ensurePhp(); }
+  catch(e){
+    outLine('PHP runtime failed to load: '+e.message,'err');
+    if(!opts.terminal) showPreview(phpErrorPage('PHP runtime failed to load: '+e.message,path),address,{replace:true});
+    return;
   }
-  outLine('$ php '+path,'sys');
+  setRunStatus('Running…');
   phpRuntime._out=''; phpRuntime._err='';
   try{
+    /* php-wasm keeps one PHP process alive: classes/functions/constants from
+       a previous run persist and redeclare on the next run ("Cannot declare
+       class Greeter..."). refresh() recreates the PHP module, so every run
+       after the first starts from a clean state. */
+    if(phpHasRun) await phpRuntime.refresh();
+    phpHasRun=true;
+    phpRuntime._out=''; phpRuntime._err='';
     await phpRuntime.run(code);
     const output=phpRuntime._out, errors=phpRuntime._err;
     if(errors) out(errors.endsWith('\n')?errors:errors+'\n','err');
-    out(output?output+(output.endsWith('\n')?'':'\n'):'(no output)\n');
-    outLine('[Result opened in Browser: '+address+']','sys');
-    showPreview(phpResultPage(output,errors,path),address,{replace:true});
-    outLine('[Process exited with code '+(errors&&errors.trim()?'1':'0')+']','sys');
+    if(output) out(output+(output.endsWith('\n')?'':'\n'));
+    clearRunStatus();
+    if(!opts.terminal) showPreview(phpResultPage(output,errors,path),address,{replace:true});
   }catch(e){
     if(phpRuntime._out) out(phpRuntime._out);
     if(phpRuntime._err) out(phpRuntime._err,'err');
@@ -822,14 +900,12 @@ async function runPhp(code,path,opts){
     outLine('PHP error: '+message,'err');
     const partial=phpRuntime._out||'';
     const detail=(phpRuntime._err?phpRuntime._err+'\n':'')+message;
-    showPreview(partial?phpResultPage(partial,detail,path):phpErrorPage(detail,path),address,{replace:true});
-    outLine('[Process exited with code 1]','sys');
+    if(!opts.terminal) showPreview(partial?phpResultPage(partial,detail,path):phpErrorPage(detail,path),address,{replace:true});
   }
 }
 
 function runJs(code,path){
   showPanel('output');
-  outLine('$ node '+path,'sys');
   const fakeConsole={
     log:(...a)=>outLine(a.map(x=>typeof x==='object'?JSON.stringify(x):String(x)).join(' ')),
     error:(...a)=>outLine(a.map(String).join(' '),'err'),
@@ -837,13 +913,21 @@ function runJs(code,path){
   };
   try{
     new Function('console','"use strict";\n'+code)(fakeConsole);
-    outLine('[Process exited with code 0]','sys');
   }catch(e){ outLine(String(e.stack||e),'err'); }
 }
 
 async function runCurrent(){
   const path=state.active;
   if(path==='welcome'){ toast('Open a file first, then press Run'); return; }
+  /* Code checker: warn about errors BEFORE executing, with exact line. */
+  if(typeof checkBeforeRun==='function'){
+    const proceed=await checkBeforeRun(path);
+    if(!proceed) return;
+  }
+  await runFile(path);
+}
+async function runFile(path,opts){
+  opts=opts||{};
   const code=state.files[path]??'';
   const ext=(path.split('.').pop()||'').toLowerCase();
   if(ext==='html'||ext==='htm'){
@@ -859,7 +943,7 @@ async function runCurrent(){
       showPreview(phpErrorPage(msg,path),phpAddress(path));
       return;
     }
-    await runPhp(code,path);
+    await runPhp(code,path,opts);
   }else if(ext==='js'||ext==='mjs'){
     runJs(code,path);
   }else if(ext==='css'){
@@ -1033,6 +1117,7 @@ window.__sshStatus=function(status,message){
     $('#sb-ssh').classList.remove('hidden');
     $('#sb-ssh').textContent='SSH: '+message;
     showPanel('terminal');
+    if(typeof setTermMode==='function') setTermMode('ssh');
     setTimeout(()=>{ fitTerminal(); if(term) term.focus(); },120);
     toast('SSH connected');
   }else if(status==='disconnected'){
@@ -1120,6 +1205,19 @@ window.__onBack=function(){
 };
 window.__toast=function(msg){ toast(msg); };
 
+/* Splash: show at least ~1.4s, dismiss when editor ready or after 3s max */
+const __splashStart=Date.now();
+let __splashDone=false;
+function dismissSplash(){
+  if(__splashDone) return; __splashDone=true;
+  const wait=Math.max(0,1400-(Date.now()-__splashStart));
+  setTimeout(()=>{
+    const s=$('#splash'); if(!s) return;
+    s.classList.add('splash-hide');
+    setTimeout(()=>{ s.remove(); },600);
+  },wait);
+}
+setTimeout(dismissSplash,3000);
 renderTree(); renderTabs(); renderTemplates();
 if(window.innerWidth<=640) setSidebar(false);
 initMonaco();
@@ -1287,7 +1385,7 @@ async function runSql(code,path){
   showPanel('output');
   if(!sqlDb){
     if(!sqlLoading){
-      outLine('Loading SQLite (sql.js)…','sys');
+      setRunStatus('Loading SQLite…');
       sqlLoading=(async()=>{
         await loadScript('packs/sql/sql-wasm.js');
         const SQL=await initSqlJs({locateFile:f=>'packs/sql/'+f});
@@ -1296,9 +1394,10 @@ async function runSql(code,path){
     }
     try{ sqlDb=await sqlLoading; }catch(e){ sqlLoading=null; outLine('SQL failed to load: '+e.message,'err'); return; }
   }
-  outLine('sqlite> '+path,'sys');
+  setRunStatus('Running…');
   try{
     const results=sqlDb.exec(code);
+    clearRunStatus();
     if(!results.length){ outLine('OK — statement executed, no rows returned.'); }
     results.forEach(r=>{
       outLine(r.columns.join(' | '));
@@ -1313,11 +1412,11 @@ async function runLua(code,path){
   if(!packInstalled('lua')){ needPack('lua','Lua'); return; }
   showPanel('output');
   if(!luaLoading){
-    outLine('Loading Lua (Fengari)…','sys');
+    setRunStatus('Loading Lua…');
     luaLoading=loadScript('packs/lua/fengari-web.js');
   }
   try{ await luaLoading; }catch(e){ luaLoading=null; outLine('Lua failed to load: '+e.message,'err'); return; }
-  outLine('$ lua '+path,'sys');
+  setRunStatus('Running…');
   const fengari=window.fengari;
   const {lua,lauxlib,lualib,to_luastring,to_jsstring}=fengari;
   const L=lauxlib.luaL_newstate();
@@ -1331,7 +1430,7 @@ async function runLua(code,path){
       const msg=lua.lua_tostring(L,-1);
       outLine('Lua error: '+(msg?to_jsstring(msg):'unknown'),'err');
     }else{
-      outLine('[Process exited with code 0]','sys');
+      clearRunStatus();
     }
   }finally{
     console.log=origLog; console.error=origErr;
@@ -1343,7 +1442,7 @@ async function runTypeScript(code,path){
   if(!packInstalled('typescript')){ needPack('typescript','TypeScript'); return; }
   showPanel('output');
   if(!tsLoading){
-    outLine('Loading TypeScript compiler…','sys');
+    setRunStatus('Loading TypeScript…');
     tsLoading=loadScript('packs/typescript/typescript.js');
   }
   try{ await tsLoading; }catch(e){ tsLoading=null; outLine('TypeScript failed to load: '+e.message,'err'); return; }
@@ -1368,7 +1467,38 @@ async function stdinPrompt(code,patterns){
   const v=await showModal({title:'Program input',text:'This program reads input. Type it here (one line):',input:'',ok:'Run'});
   return v===null?'':v+'\n';
 }
-let clangApi=null,clangLoading=null;
+/* wasm-clang echoes every toolchain command through hostWrite. Keep only
+   the program's own output plus real compiler diagnostics (error/warning
+   lines with their source excerpt and caret). */
+function isToolchainLine(line){
+  const s=line.trim();
+  if(!s) return true;
+  if(/^(error|warning|note):/.test(s)) return false;
+  if(/:\d+:\d+:\s*(fatal\s+)?(error|warning|note):/.test(s)) return false;
+  if(/^(clang|wasm-ld|ld):\s*(error|warning)/.test(s)) return false;
+  if(/undefined (symbol|reference)/.test(s)) return false;
+  if(/^>\s*(Fetching|Compiling|wasm-ld|clang|lld|test\.wasm\b)/.test(s)) return true;
+  if(/Fetching and compiling|Compiling test\.wasm/.test(s)) return true;
+  if(/-ferror-limit|-fmessage-length|-fcolor-diagnostics|-stack-size=|-Llib\/wasm32-wasi|lib\/wasm32-wasi\/|wasm-ld|-lc\+\+|-lcanvas/.test(s)) return true;
+  if(/^\/lib\/clang\//.test(s)) return true;
+  if(/\btest\.(o|wasm|cc)\b/.test(s)&&/clang|lld|-o\s/.test(s)) return true;
+  return false;
+}
+function filterToolchainText(text){
+  const lines=String(text).split('\n');
+  const kept=[]; let started=false,diagLeft=0;
+  for(const line of lines){
+    const isDiag=/:\d+:\d+:\s*(fatal\s+)?(error|warning|note):/.test(line)||/^(clang|wasm-ld|ld):\s*(error|warning)/.test(line.trim())||/undefined (symbol|reference)/.test(line);
+    if(isDiag){ kept.push(line); started=true; diagLeft=2; continue; }
+    if(diagLeft>0&&line.trim()){ kept.push(line); diagLeft--; continue; }
+    if(isToolchainLine(line)){ if(started&&line.trim()==='') kept.push(line); continue; }
+    kept.push(line); started=true;
+  }
+  while(kept.length&&kept[kept.length-1].trim()==='') kept.pop();
+  return kept.length?kept.join('\n')+'\n':'';
+}
+window.__filterToolchainText=filterToolchainText;
+let clangApi=null,clangLoading=null,clangHostWrite=null;
 async function runClang(code,path){
   if(!packInstalled('clang')){
     const choice=await showModal({title:'C/C++ pack not downloaded',text:'Download the C/C++ pack (~60 MB) in Extensions / Languages to run offline, or run online now (needs internet, sends this file only).',ok:'Run Online',cancel:'Open Extensions'});
@@ -1380,14 +1510,14 @@ async function runClang(code,path){
   const stdin=await stdinPrompt(code,['scanf','cin','getline','fgets','getchar']);
   if(!clangApi){
     if(!clangLoading){
-      outLine('Loading clang/lld (first compile is slow)…','sys');
+      setRunStatus('Compiling…');
       clangLoading=(async()=>{
         await loadScript('packs/clang/shared.js');
         const API=new Function('return API')();
         const api=new API({
           readBuffer:async f=>{ const r=await fetch(f); if(!r.ok) throw new Error('Missing '+f); return r.arrayBuffer(); },
           compileStreaming:async f=>{ const r=await fetch(f); if(!r.ok) throw new Error('Missing '+f); return WebAssembly.compile(await r.arrayBuffer()); },
-          hostWrite:s=>out(stripAnsi(s)),
+          hostWrite:s=>{ if(clangHostWrite) clangHostWrite(s); },
           clang:'packs/clang/clang',lld:'packs/clang/lld',
           memfs:'packs/clang/memfs',sysroot:'packs/clang/sysroot.tar'
         });
@@ -1398,14 +1528,29 @@ async function runClang(code,path){
     try{ clangApi=await clangLoading; }
     catch(e){ clangLoading=null; outLine('clang failed to load: '+e.message,'err'); return; }
   }
-  outLine('$ clang '+path+' && ./a.out','sys');
+  setRunStatus('Compiling…');
+  /* Buffer hostWrite into lines, drop toolchain chatter, print the rest.
+     A trailing partial line (program output without newline) flushes at end. */
+  let buf='',shownDiag=false;
+  const emit=chunk=>{
+    const clean=filterToolchainText(chunk);
+    if(clean){ if(/error:/.test(clean)) shownDiag=true; out(clean); }
+  };
+  clangHostWrite=s=>{
+    buf+=stripAnsi(s);
+    let i;
+    while((i=buf.indexOf('\n'))>=0){ emit(buf.slice(0,i+1)); buf=buf.slice(i+1); }
+  };
   try{
     clangApi.memfs.setStdinStr(stdin);
     await clangApi.compileLinkRun(code);
-    outLine('[Process exited]','sys');
+    if(buf) emit(buf);
+    clearRunStatus();
   }catch(e){
-    outLine('Compile/run error: '+(e.message||e),'err');
-  }
+    if(buf) emit(buf);
+    clearRunStatus();
+    if(!shownDiag) outLine('Compile/run error: '+(e.message||e),'err');
+  }finally{ clangHostWrite=null; }
 }
 let goLoading=null,goReady=false;
 async function runGo(code,path){
@@ -1418,7 +1563,7 @@ async function runGo(code,path){
   showPanel('output');
   if(!goReady){
     if(!goLoading){
-      outLine('Loading Go interpreter (Yaegi)…','sys');
+      setRunStatus('Loading Go…');
       goLoading=(async()=>{
         await loadScript('packs/go/wasm_exec.js');
         const go=new Go();
@@ -1432,19 +1577,19 @@ async function runGo(code,path){
     try{ await goLoading; goReady=true; }
     catch(e){ goLoading=null; outLine('Go failed to load: '+e.message,'err'); return; }
   }
-  outLine('$ go run '+path,'sys');
+  setRunStatus('Running…');
   const origLog=console.log,origErr=console.error;
   console.log=(...a)=>outLine(a.map(String).join(' '));
   console.error=(...a)=>outLine(a.map(String).join(' '),'err');
   try{
     const result=window.yaegi.eval(code);
     if(result&&result.success===false) outLine('Go error: '+result.error,'err');
-    else outLine('[Process exited with code 0]','sys');
+    else clearRunStatus();
   }catch(e){ outLine('Go error: '+(e.message||e),'err'); }
   finally{ console.log=origLog; console.error=origErr; }
 }
 window.__javaOutput=function(text,error){ out(text,error?'err':undefined); };
-window.__javaDone=function(ok){ outLine(ok?'[Process exited with code 0]':'[Process exited with code 1]','sys'); };
+window.__javaDone=function(ok){ clearRunStatus(); };
 async function runJava(code,path){
   if(!packInstalled('java')){
     const choice=await showModal({title:'Java pack not downloaded',text:'Download the Java pack (~63 MB, android.jar) in Extensions / Languages to run natively offline, or run online now (needs internet, sends this file only).',ok:'Run Online',cancel:'Open Extensions'});
@@ -1455,6 +1600,7 @@ async function runJava(code,path){
   showPanel('output');
   const stdin=await stdinPrompt(code,['Scanner','readLine','BufferedReader']);
   if(!window.Android||!Android.runJava){ outLine('Java execution works in the Android app.','err'); return; }
+  setRunStatus('Compiling…');
   Android.runJava(path.split('/').pop(),code,stdin);
 }
 
@@ -1480,17 +1626,16 @@ async function runOnline(code,path,ext){
   const cfg=ONLINE[ext];
   if(!cfg){ showPanel('output'); outLine('Online run is not available for .'+ext,'err'); return; }
   if(!localStorage.getItem('vscode-online-notice')){
-    const ok=await showModal({title:'🌐 Run Online',text:'Online run sends ONLY this file\'s code to an external server (Wandbox/Piston) to execute it. Your other project files are not sent. Local packs run offline and send nothing.\n\nContinue?',ok:'Run Online',cancel:'Cancel'});
+    const ok=await showModal({title:'Run Online',text:'Online run sends ONLY this file\'s code to an external server (Wandbox/Piston) to execute it. Your other project files are not sent. Local packs run offline and send nothing.\n\nContinue?',ok:'Run Online',cancel:'Cancel'});
     if(!ok) return;
     localStorage.setItem('vscode-online-notice','1');
   }
   showPanel('output');
   const stdin=await stdinPrompt(code,['scanf','cin','Scanner','readLine','input(','gets','fmt.Scan','read_line','Console.ReadLine']);
-  outLine('🌐 Run Online — '+cfg.name+' ('+path+')','sys');
+  setRunStatus('Running online…');
   let lastError='';
   if(cfg.wandbox){
     try{
-      outLine('Sending to Wandbox…','sys');
       const resp=await fetchWithTimeout('https://wandbox.org/api/compile.json',{
         method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({compiler:cfg.wandbox,code,stdin})
@@ -1501,14 +1646,14 @@ async function runOnline(code,path,ext){
         if(data.compiler_error) out(data.compiler_error.endsWith('\n')?data.compiler_error:data.compiler_error+'\n','err');
         if(data.program_output) out(data.program_output);
         if(data.program_error) out(data.program_error.endsWith('\n')?data.program_error:data.program_error+'\n','err');
-        outLine('[Online process exited with code '+(data.status??'?')+']','sys');
+        clearRunStatus();
         return;
       }
       lastError='Wandbox HTTP '+resp.status+(text?' — '+text.slice(0,120):'');
     }catch(e){
       lastError=e.name==='AbortError'?'Wandbox timed out (90s)':'Wandbox unreachable: '+e.message;
     }
-    outLine(lastError+'. Trying Piston…','err');
+    setRunStatus('Running online…');
   }
   try{
     const resp=await fetchWithTimeout('https://emkc.org/api/v2/piston/execute',{
@@ -1521,7 +1666,7 @@ async function runOnline(code,path,ext){
       if(data.compile&&data.compile.stderr) out(data.compile.stderr,'err');
       if(data.run.stdout) out(data.run.stdout);
       if(data.run.stderr) out(data.run.stderr,'err');
-      outLine('[Online process exited with code '+data.run.code+']','sys');
+      clearRunStatus();
       return;
     }
     const msg=data&&data.message?data.message:('HTTP '+resp.status);
@@ -1676,7 +1821,13 @@ const SNAP_GRADIENTS=[
   ['#667eea','#764ba2'],['#f093fb','#f5576c'],['#4facfe','#00f2fe'],
   ['#43e97b','#38f9d7'],['#fa709a','#fee140']
 ];
-let snapGradient=0;
+let snapGradient=0,snapCustomColors=null;
+try{ const savedSnap=JSON.parse(localStorage.getItem('vscode-snap-colors')||'null');
+  if(savedSnap){ if(Array.isArray(savedSnap.custom)&&savedSnap.custom.length===2) snapCustomColors=savedSnap.custom;
+    if(Number.isInteger(savedSnap.preset)) snapGradient=Math.min(SNAP_GRADIENTS.length-1,Math.max(0,savedSnap.preset)); }
+}catch(e){}
+function snapGradientColors(){ return snapCustomColors||SNAP_GRADIENTS[snapGradient]; }
+function saveSnapColors(){ try{ localStorage.setItem('vscode-snap-colors',JSON.stringify({custom:snapCustomColors,preset:snapGradient})); }catch(e){} }
 const TOKEN_COLORS=[
   [/keyword|storage|operator/, '#569cd6'],
   [/string/, '#ce9178'],
@@ -1737,29 +1888,48 @@ function snapSource(){
 function renderCodeSnap(){
   const src=snapSource();
   if(!src) return;
-  const {path,code,lines,capped,startLine,endLine}=src;
+  const {path,code,lines,startLine}=src;
   window.__lastSnap=src;
-  const rangeLabel=startLine===endLine?('line '+startLine):('lines '+startLine+'-'+endLine);
   const sub=$('#codesnap-subtitle');
-  if(sub) sub.textContent=path.split('/').pop()+' · '+rangeLabel;
+  if(sub) sub.textContent='';
+  /* Editable snap title: changes only the image, never the real file.
+     Reset to the file name when a different file is snapped. */
+  const titleInput=$('#snap-title');
+  const baseName=path.split('/').pop();
+  if(titleInput&&titleInput.dataset.path!==path){ titleInput.value=baseName; titleInput.dataset.path=path; }
+  const snapTitle=(titleInput&&titleInput.value.trim())||baseName;
   const lang=langOf(path);
   const padding=parseInt($('#snap-padding').value,10)||40;
   const showLines=$('#snap-lines').checked;
   const scale=2;
-  const fontSize=15,lineHeight=22,charWidth=9.03;
-  const maxLen=Math.max(20,...lines.map(l=>l.length));
-  const codeWidth=Math.min(1100,Math.max(420,maxLen*charWidth+(showLines?52:24)));
+  /* Auto-fit: measure the longest line for real, shrink the font for very
+     long lines, and widen the card so no code is ever clipped. */
+  const canvas0=$('#codesnap-canvas');
+  const mctx=canvas0.getContext('2d');
+  const fontStack='"Cascadia Code",Consolas,monospace';
+  let fontSize=15;
+  mctx.font=fontSize+'px '+fontStack;
+  let longest=Math.max(0,...lines.map(l=>mctx.measureText(l).width));
+  const gutter=showLines?56:18, rightPad=20, maxCodeWidth=1500;
+  if(gutter+longest+rightPad>maxCodeWidth&&longest>0){
+    fontSize=Math.max(8.5,Math.floor(15*(maxCodeWidth-gutter-rightPad)/longest*2)/2);
+    mctx.font=fontSize+'px '+fontStack;
+    longest=Math.max(0,...lines.map(l=>mctx.measureText(l).width));
+  }
+  const lineHeight=Math.round(fontSize*1.47);
+  const codeWidth=Math.ceil(Math.max(420,gutter+longest+rightPad+4));
   const titleHeight=44;
   const codeHeight=lines.length*lineHeight+28;
+  window.__lastSnapRender={title:snapTitle,fontSize,codeWidth,longestPx:Math.round(longest),gutter,gradient:snapGradientColors().slice()};
   const width=codeWidth+padding*2;
   const height=titleHeight+codeHeight+padding*2;
-  const canvas=$('#codesnap-canvas');
+  const canvas=canvas0;
   canvas.width=width*scale; canvas.height=height*scale;
   const ctx=canvas.getContext('2d');
   ctx.scale(scale,scale);
   const grad=ctx.createLinearGradient(0,0,width,height);
-  grad.addColorStop(0,SNAP_GRADIENTS[snapGradient][0]);
-  grad.addColorStop(1,SNAP_GRADIENTS[snapGradient][1]);
+  grad.addColorStop(0,snapGradientColors()[0]);
+  grad.addColorStop(1,snapGradientColors()[1]);
   ctx.fillStyle=grad; ctx.fillRect(0,0,width,height);
   // window card
   const x=padding,y=padding,w=codeWidth,h=titleHeight+codeHeight,r=12;
@@ -1775,20 +1945,25 @@ function renderCodeSnap(){
     ctx.fillStyle=c; ctx.beginPath();
     ctx.arc(x+22+i*22,y+titleHeight/2,7,0,Math.PI*2); ctx.fill();
   });
-  ctx.fillStyle='#cccccc'; ctx.font='13px sans-serif'; ctx.textAlign='center';
-  ctx.fillText(path.split('/').pop()+' · '+rangeLabel+(capped?' (first 60 lines)':''),x+w/2,y+titleHeight/2+4.5);
+  ctx.fillStyle='#cccccc'; ctx.textAlign='center';
+  let titleFont=13;
+  ctx.font=titleFont+'px sans-serif';
+  const titleAvail=w-150;
+  while(titleFont>10&&ctx.measureText(snapTitle).width>titleAvail){ titleFont-=0.5; ctx.font=titleFont+'px sans-serif'; }
+  let titleText=snapTitle;
+  while(titleText.length>4&&ctx.measureText(titleText).width>titleAvail) titleText=titleText.slice(0,-2)+'…';
+  ctx.fillText(titleText,x+w/2,y+titleHeight/2+4.5);
   ctx.textAlign='left';
-  ctx.font=fontSize+'px "Cascadia Code",Consolas,monospace';
+  ctx.font=fontSize+'px '+fontStack;
   let tokenLines=null;
   try{ tokenLines=monaco.editor.tokenize(code,lang); }catch(e){}
   lines.forEach((line,i)=>{
     const ly=y+titleHeight+24+i*lineHeight;
-    let lx=x+18;
+    let lx=x+gutter;
     if(showLines){
       ctx.fillStyle='#858585'; ctx.textAlign='right';
-      ctx.fillText(String(startLine+i),x+44,ly);
+      ctx.fillText(String(startLine+i),x+gutter-12,ly);
       ctx.textAlign='left';
-      lx=x+56;
     }
     const tokens=tokenLines&&tokenLines[i];
     if(tokens&&tokens.length){
@@ -1823,15 +1998,31 @@ function openCodeSnap(){
 $('#btn-codesnap').onclick=openCodeSnap;
 $('#codesnap-close').onclick=()=>$('#codesnap').classList.add('hidden');
 $$('.snap-gradients .grad').forEach((b,i)=>{
-  if(i===0) b.classList.add('on');
+  if(!snapCustomColors&&i===snapGradient) b.classList.add('on');
   b.onclick=()=>{
     snapGradient=parseInt(b.dataset.grad,10);
+    snapCustomColors=null; saveSnapColors();
+    $('#snap-color1').value=SNAP_GRADIENTS[snapGradient][0];
+    $('#snap-color2').value=SNAP_GRADIENTS[snapGradient][1];
     $$('.snap-gradients .grad').forEach(x=>x.classList.remove('on'));
     b.classList.add('on');
     renderCodeSnap();
   };
 });
+(function initSnapColors(){
+  const c1=$('#snap-color1'),c2=$('#snap-color2');
+  if(!c1||!c2) return;
+  const cur=snapGradientColors(); c1.value=cur[0]; c2.value=cur[1];
+  const onPick=()=>{
+    snapCustomColors=[c1.value,c2.value]; saveSnapColors();
+    $$('.snap-gradients .grad').forEach(x=>x.classList.remove('on'));
+    renderCodeSnap();
+  };
+  c1.addEventListener('input',onPick);
+  c2.addEventListener('input',onPick);
+})();
 $('#snap-lines').onchange=renderCodeSnap;
+$('#snap-title').addEventListener('input',renderCodeSnap);
 $('#snap-padding').oninput=renderCodeSnap;
 function snapPngBase64(){
   return $('#codesnap-canvas').toDataURL('image/png').split(',')[1];
@@ -1850,7 +2041,7 @@ $('#snap-share').onclick=()=>{
 (function(){
   const list=$('#pack-list');
   const div=document.createElement('div'); div.className='pack-item';
-  div.innerHTML='<b>📷 CodeSnap</b><span class="pack-badge builtin">Installed</span>'+
+  div.innerHTML='<b>'+CAMERA_SVG+'CodeSnap</b><span class="pack-badge builtin">Installed</span>'+
     '<p>Select code first (✂ Select), then CodeSnap photographs only the selected part with a gradient background. Save PNG or share. Works offline.</p>'+
     '<button class="pack-btn">Open CodeSnap</button>';
   ['pointerdown','touchstart'].forEach(ev=>
@@ -2197,7 +2388,7 @@ function openMenu(name,btn){
       captureSnapSelection(); exit(true); openCodeSnap(); return;
     }
     showBar(x,y);
-    toast(text?('Selected '+text.length+' characters — Copy, Cut, 📷 or Done'):'Nothing selected — tap further from the start');
+    toast(text?('Selected '+text.length+' characters — Copy, Cut, CodeSnap or Done'):'Nothing selected — tap further from the start');
   }
   wrap.addEventListener('touchstart',e=>{
     if(!on||e.touches.length!==1) return;
@@ -2260,3 +2451,1925 @@ function openMenu(name,btn){
   handleDrag(hStart,'start'); handleDrag(hEnd,'end');
   setInterval(()=>{ if(on&&phase!=='start') syncHandles(); },400);
 })();
+
+/* ---------- v1.9: AI Chat (Gemini free / Claude paid) + MCP tools ----------
+   Keys and MCP tokens are stored ONLY in this device's localStorage and
+   sent only to the chosen provider / MCP server. No key is built in. */
+(function initAi(){
+  const AI_LS='vscode-ai-v1';
+  let ai={provider:'gemini',geminiKey:'',claudeKey:'',
+    geminiModel:'gemini-3.5-flash-lite',claudeModel:'claude-sonnet-5-6',
+    customBase:'',customKey:'',customModel:'',servers:[]};
+  try{ const saved=JSON.parse(localStorage.getItem(AI_LS)||'null'); if(saved) ai=Object.assign(ai,saved); }catch(e){}
+  ai.servers=Array.isArray(ai.servers)?ai.servers:[];
+  const sessions={}; /* server index -> Mcp-Session-Id (memory only) */
+  let history=[];    /* {role:'user'|'assistant', text} plain-text turns */
+  let busy=false;
+  const codeBlocks=[];
+
+  function saveAi(){ try{ localStorage.setItem(AI_LS,JSON.stringify(ai)); }catch(e){ toast('Could not save AI settings: '+e.message); } }
+  const msgsEl=()=>$('#ai-messages');
+
+  /* ----- chat rendering ----- */
+  function renderRich(text){
+    const parts=String(text).split(/```/);
+    let html='';
+    parts.forEach((part,i)=>{
+      if(i%2===1){
+        const nl=part.indexOf('\n');
+        const code=nl>=0?part.slice(nl+1):part;
+        const idx=codeBlocks.push(code.replace(/\n$/,''))-1;
+        html+='<pre><code>'+esc(code.replace(/\n$/,''))+'</code></pre>'
+          +'<div class="ai-code-actions"><button data-ai-insert="'+idx+'">Insert into editor</button>'
+          +'<button class="copy" data-ai-copy="'+idx+'">Copy</button></div>';
+      }else{
+        html+=esc(part)
+          .replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')
+          .replace(/`([^`\n]+)`/g,'<code>$1</code>')
+          .replace(/\n/g,'<br>');
+      }
+    });
+    return html;
+  }
+  function addMsg(kind,text){
+    const box=msgsEl(); if(!box) return null;
+    const div=document.createElement('div');
+    div.className='ai-msg '+kind;
+    const who=kind==='user'?'You':kind==='assistant'?(ai.provider==='claude'?'Claude':ai.provider==='custom'?'Custom API':'Gemini')
+      :kind==='tool'?'MCP tool':'AI';
+    div.innerHTML='<div class="ai-who">'+who+'</div><div class="ai-body">'
+      +(kind==='tool'||kind==='error'?esc(text).replace(/\n/g,'<br>'):renderRich(text))+'</div>';
+    box.appendChild(div); box.scrollTop=box.scrollHeight;
+    return div;
+  }
+  function addTyping(){
+    const div=addMsg('assistant','');
+    if(div) div.querySelector('.ai-body').innerHTML='<span class="ai-typing">Thinking…</span>';
+    return div;
+  }
+  function setMsg(div,text){
+    if(!div) return;
+    div.querySelector('.ai-body').innerHTML=renderRich(text);
+    const box=msgsEl(); if(box) box.scrollTop=box.scrollHeight;
+  }
+  msgsEl().addEventListener('click',async e=>{
+    const ins=e.target.closest('[data-ai-insert]'), cp=e.target.closest('[data-ai-copy]');
+    if(cp){ await clipboardWrite(codeBlocks[+cp.dataset.aiCopy]||''); toast('Code copied'); return; }
+    if(!ins) return;
+    const code=codeBlocks[+ins.dataset.aiInsert]||'';
+    if(!editor||state.active==='welcome'){ toast('Open a file first, then Insert'); return; }
+    const sel=editor.getSelection();
+    editor.executeEdits('ai-insert',[{range:sel,text:code,forceMoveMarkers:true}]);
+    editor.focus(); save(); toast('Inserted into '+state.active.split('/').pop());
+  });
+
+  /* ----- context from the editor ----- */
+  function editorContext(){
+    if(!editor||!state.active||state.active==='welcome') return null;
+    const model=editor.getModel(); if(!model) return null;
+    const sel=editor.getSelection();
+    const selected=sel&&!sel.isEmpty()?model.getValueInRange(sel):'';
+    if(selected) return {path:state.active,kind:'selected code',code:selected.slice(0,16000)};
+    const whole=model.getValue();
+    return {path:state.active,kind:whole.length>16000?'file (first part)':'whole file',
+      code:whole.slice(0,16000)};
+  }
+  function refreshContextLine(){
+    const el=$('#ai-context'); if(!el) return;
+    const ctx=editorContext();
+    el.textContent=ctx?('Context sent with your message: '+ctx.path+' ('+ctx.kind+')')
+      :'Open a file and its code is sent as context. Select code to send only the selection.';
+  }
+  setInterval(()=>{ if(currentView==='ai'&&sidebarOpen) refreshContextLine(); },1200);
+
+  /* ----- settings UI ----- */
+  function syncSettingsUi(){
+    $('#ai-provider').value=ai.provider;
+    $('#ai-gemini-key').value=ai.geminiKey||'';
+    $('#ai-claude-key').value=ai.claudeKey||'';
+    $('#ai-gemini-model').value=ai.geminiModel;
+    $('#ai-claude-model').value=ai.claudeModel;
+    $('#ai-custom-base').value=ai.customBase||'';
+    $('#ai-custom-key').value=ai.customKey||'';
+    $('#ai-custom-model').value=ai.customModel||'';
+    $('#ai-gemini-settings').classList.toggle('hidden',ai.provider!=='gemini');
+    $('#ai-claude-settings').classList.toggle('hidden',ai.provider!=='claude');
+    $('#ai-custom-settings').classList.toggle('hidden',ai.provider!=='custom');
+  }
+  $('#ai-provider').onchange=e=>{ ai.provider=e.target.value; saveAi(); syncSettingsUi(); };
+  $('#ai-gemini-key').oninput=e=>{ ai.geminiKey=e.target.value.trim(); saveAi(); };
+  $('#ai-claude-key').oninput=e=>{ ai.claudeKey=e.target.value.trim(); saveAi(); };
+  $('#ai-gemini-model').onchange=e=>{ ai.geminiModel=e.target.value; saveAi(); };
+  $('#ai-claude-model').onchange=e=>{ ai.claudeModel=e.target.value; saveAi(); };
+  const toggleShow=(btn,input)=>{ btn.onclick=()=>{
+    const show=input.type==='password'; input.type=show?'text':'password';
+    btn.textContent=show?'Hide':'Show'; }; };
+  toggleShow($('#ai-gemini-show'),$('#ai-gemini-key'));
+  toggleShow($('#ai-claude-show'),$('#ai-claude-key'));
+  toggleShow($('#ai-custom-show'),$('#ai-custom-key'));
+  $('#ai-custom-base').oninput=e=>{ ai.customBase=e.target.value.trim(); saveAi(); };
+  $('#ai-custom-key').oninput=e=>{ ai.customKey=e.target.value.trim(); saveAi(); };
+  $('#ai-custom-model').oninput=e=>{ ai.customModel=e.target.value.trim(); saveAi(); };
+  const CUSTOM_PRESETS={
+    openai:{base:'https://api.openai.com/v1',model:'gpt-4o-mini'},
+    deepseek:{base:'https://api.deepseek.com/v1',model:'deepseek-chat'},
+    openrouter:{base:'https://openrouter.ai/api/v1',model:'openai/gpt-4o-mini'},
+    groq:{base:'https://api.groq.com/openai/v1',model:'llama-3.3-70b-versatile'},
+    ollama:{base:'http://127.0.0.1:11434/v1',model:'llama3.1'}
+  };
+  $('#ai-custom-preset').onchange=e=>{
+    const preset=CUSTOM_PRESETS[e.target.value];
+    if(!preset) return;
+    ai.customBase=preset.base; ai.customModel=preset.model; saveAi(); syncSettingsUi();
+    $('#ai-custom-preset').value=e.target.value;
+    toast('Example filled in — paste your key, check the model name, then Test connection');
+  };
+  $('#ai-custom-test').onclick=async()=>{
+    const status=$('#ai-custom-status');
+    status.className='hint'; status.textContent='Testing…';
+    try{
+      const reply=await callCustom('Reply with the single word: OK',true);
+      status.className='hint ok';
+      status.textContent='Connection works. Model replied: '+String(reply).slice(0,80);
+    }catch(e){
+      status.className='hint err';
+      status.textContent=e.message;
+    }
+  };
+  $('#ai-remove-key').onclick=()=>{
+    if(ai.provider==='gemini'){ ai.geminiKey=''; $('#ai-gemini-key').value=''; }
+    else if(ai.provider==='claude'){ ai.claudeKey=''; $('#ai-claude-key').value=''; }
+    else{ ai.customKey=''; $('#ai-custom-key').value=''; }
+    saveAi(); toast('Saved key removed from this phone');
+  };
+  $('#ai-get-key').onclick=()=>{
+    const url='https://aistudio.google.com/apikey';
+    if(window.Android&&Android.openExternal) Android.openExternal(url);
+    else window.open(url,'_blank');
+    toast('Create the free key there, copy it, then paste it here');
+  };
+  $('#ai-clear').onclick=()=>{ history=[]; msgsEl().innerHTML=''; welcomeMsg(); };
+
+  function welcomeMsg(){
+    const ready=ai.provider==='custom'?(ai.customBase&&ai.customModel)
+      :ai.provider==='claude'?!!ai.claudeKey:!!ai.geminiKey;
+    addMsg('assistant','Hi Migdad. I can explain, fix and generate code for the open file.\n\n'
+      +(ready?'Your AI settings are saved. Ask me anything below.'
+        :'Open **AI Settings** above: paste a free Gemini key, a paid Claude key, or your own Custom API (OpenAI-compatible) Base URL + key + model. Keys stay on this phone.'));
+  }
+
+  /* ----- MCP client (remote Streamable HTTP) ----- */
+  let rpcId=0;
+  async function mcpRequest(server,method,params,isNotification){
+    const headers={'Content-Type':'application/json',
+      'Accept':'application/json, text/event-stream',
+      'MCP-Protocol-Version':'2025-03-26'};
+    if(server.token) headers['Authorization']='Bearer '+server.token;
+    const idx=ai.servers.indexOf(server);
+    if(sessions[idx]) headers['Mcp-Session-Id']=sessions[idx];
+    const body={jsonrpc:'2.0',method,params:params||{}};
+    if(!isNotification) body.id=++rpcId;
+    let res;
+    try{
+      res=await fetchWithTimeout(server.url,{method:'POST',headers,body:JSON.stringify(body)},30000);
+    }catch(e){
+      throw new Error('Cannot reach the MCP server. Check the URL and your internet. '
+        +'Some servers block browser/app access (CORS) — those cannot be used from the phone.');
+    }
+    const sid=res.headers.get('mcp-session-id')||res.headers.get('Mcp-Session-Id');
+    if(sid&&idx>=0) sessions[idx]=sid;
+    const text=await res.text();
+    if(isNotification){ if(res.status>=400) throw new Error('MCP server error '+res.status); return null; }
+    if(res.status===401||res.status===403)
+      throw new Error('MCP server refused the connection ('+res.status+'). It probably needs an auth token.');
+    let data=null;
+    const ctype=(res.headers.get('content-type')||'').toLowerCase();
+    if(ctype.includes('text/event-stream')||text.startsWith('event:')||text.startsWith('data:')){
+      for(const line of text.split(/\r?\n/)){
+        if(line.startsWith('data:')){
+          try{ const parsed=JSON.parse(line.slice(5).trim());
+            if(parsed&&(parsed.result!==undefined||parsed.error)) data=parsed; }catch(e){}
+        }
+      }
+    }else if(text.trim()){
+      try{ data=JSON.parse(text); }catch(e){}
+    }
+    if(!res.ok&&!data) throw new Error('MCP server error '+res.status+(text?': '+text.slice(0,200):''));
+    if(!data) throw new Error('MCP server sent an empty or unreadable reply.');
+    if(data.error) throw new Error('MCP error: '+((data.error&&data.error.message)||JSON.stringify(data.error)));
+    return data.result;
+  }
+  async function mcpConnect(server){
+    server.status='Connecting…'; server.statusErr=false; renderServers();
+    try{
+      await mcpRequest(server,'initialize',{protocolVersion:'2025-03-26',capabilities:{},
+        clientInfo:{name:'VS Code by Migdad Abbas',version:'2.1'}});
+      try{ await mcpRequest(server,'notifications/initialized',{},true); }catch(e){}
+      const listed=await mcpRequest(server,'tools/list',{});
+      const tools=(listed&&listed.tools)||[];
+      const prev={}; (server.tools||[]).forEach(t=>{ prev[t.name]=t.enabled; });
+      server.tools=tools.map(t=>({name:t.name,description:t.description||'',
+        inputSchema:t.inputSchema||{type:'object',properties:{}},
+        enabled:prev[t.name]!==false}));
+      server.status='Connected — '+server.tools.length+' tool(s)';
+      server.statusErr=false;
+    }catch(e){
+      server.status=e.message; server.statusErr=true;
+    }
+    saveAi(); renderServers();
+  }
+  async function mcpCall(server,toolName,args){
+    const result=await mcpRequest(server,'tools/call',{name:toolName,arguments:args||{}});
+    let text='';
+    if(result&&Array.isArray(result.content))
+      text=result.content.map(c=>c.type==='text'?c.text:JSON.stringify(c)).join('\n');
+    if(result&&result.structuredContent) text+=(text?'\n':'')+JSON.stringify(result.structuredContent);
+    if(!text) text=JSON.stringify(result||{});
+    return {text:text.slice(0,12000),isError:!!(result&&result.isError)};
+  }
+  function renderServers(){
+    const list=$('#mcp-list'); if(!list) return;
+    list.innerHTML='';
+    ai.servers.forEach((server,idx)=>{
+      const div=document.createElement('div'); div.className='mcp-server';
+      let html='<b>'+esc(server.name)+'</b><div class="mcp-url">'+esc(server.url)+'</div>'
+        +'<div class="mcp-status'+(server.statusErr?' err':'')+'">'+esc(server.status||'Not connected yet')+'</div>';
+      (server.tools||[]).forEach((t,ti)=>{
+        html+='<label class="mcp-tool"><input type="checkbox" data-mcp-tool="'+idx+':'+ti+'"'
+          +(t.enabled?' checked':'')+'><span>'+esc(t.name)
+          +(t.description?'<small>'+esc(t.description.slice(0,160))+'</small>':'')+'</span></label>';
+      });
+      html+='<div class="mcp-actions"><button class="pack-btn" data-mcp-connect="'+idx+'">Reconnect</button>'
+        +'<button class="pack-btn remove" data-mcp-remove="'+idx+'">Remove</button></div>';
+      div.innerHTML=html; list.appendChild(div);
+    });
+    list.querySelectorAll('[data-mcp-tool]').forEach(cb=>cb.onchange=()=>{
+      const [si,ti]=cb.dataset.mcpTool.split(':').map(Number);
+      ai.servers[si].tools[ti].enabled=cb.checked; saveAi();
+    });
+    list.querySelectorAll('[data-mcp-connect]').forEach(b=>b.onclick=()=>mcpConnect(ai.servers[+b.dataset.mcpConnect]));
+    list.querySelectorAll('[data-mcp-remove]').forEach(b=>b.onclick=()=>{
+      ai.servers.splice(+b.dataset.mcpRemove,1); saveAi(); renderServers(); toast('MCP server removed');
+    });
+  }
+  $('#mcp-add').onclick=async()=>{
+    const name=$('#mcp-name').value.trim(), url=$('#mcp-url').value.trim(),
+      token=$('#mcp-token').value.trim();
+    if(!url){ toast('Paste the MCP server URL first'); return; }
+    if(!/^https?:\/\//i.test(url)){ toast('URL must start with https://'); return; }
+    const server={name:name||url.replace(/^https?:\/\//,'').split('/')[0],
+      url,token,tools:[],status:'',statusErr:false};
+    ai.servers.push(server); saveAi(); renderServers();
+    $('#mcp-name').value=''; $('#mcp-url').value=''; $('#mcp-token').value='';
+    await mcpConnect(server);
+  };
+
+  /* enabled MCP tools, with provider-safe names mapped back to servers */
+  function enabledTools(){
+    const out=[];
+    ai.servers.forEach((server,si)=>{
+      (server.tools||[]).forEach(t=>{
+        if(!t.enabled) return;
+        const safe=('mcp'+si+'_'+t.name).replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,64);
+        out.push({safe,server,tool:t});
+      });
+    });
+    return out;
+  }
+  function sanitizeSchema(schema){
+    if(!schema||typeof schema!=='object') return {type:'object',properties:{}};
+    if(schema.anyOf||schema.oneOf||schema.allOf){
+      const first=(schema.anyOf||schema.oneOf||schema.allOf)[0];
+      return sanitizeSchema(Object.assign({},first,{description:schema.description||(first&&first.description)}));
+    }
+    const out={};
+    const type=Array.isArray(schema.type)?schema.type.find(t=>t!=='null'):schema.type;
+    out.type=['string','number','integer','boolean','array','object'].includes(type)?type:'string';
+    if(schema.description) out.description=String(schema.description).slice(0,500);
+    if(Array.isArray(schema.enum)&&schema.enum.length) out.enum=schema.enum.slice(0,50).map(String);
+    if(out.type==='object'){
+      out.properties={};
+      const props=schema.properties||{};
+      Object.keys(props).slice(0,40).forEach(k=>{ out.properties[k]=sanitizeSchema(props[k]); });
+      if(Array.isArray(schema.required))
+        out.required=schema.required.filter(k=>out.properties[k]);
+    }
+    if(out.type==='array') out.items=sanitizeSchema(schema.items||{type:'string'});
+    return out;
+  }
+
+  /* ----- provider calls ----- */
+  function friendlyError(status,bodyText,provider){
+    let detail='';
+    try{ const j=JSON.parse(bodyText);
+      detail=(j.error&&(j.error.message||j.error.status))||''; }catch(e){}
+    if(status===400&&/api key/i.test(detail))
+      return 'The API key looks wrong. Check the key in AI Settings and paste it again.';
+    if(status===401||status===403)
+      return provider==='custom'
+        ?'The API key was refused ('+status+'). Check the key, and that it belongs to this Base URL/provider.'
+        :'The key was refused ('+status+'). It may be wrong, deleted, or (for Claude) out of credit.';
+    if(status===429)
+      return provider==='gemini'
+        ?'Free daily limit reached for this model. Wait for the daily reset, or switch to Flash-Lite in AI Settings for more requests.'
+        :'Rate limit reached. Wait a little and try again.';
+    if(status===404) return provider==='custom'
+      ?'Not found (404). Check the Base URL (it usually ends with /v1) and that the model name exists for this provider.'
+      :'That model is not available for your key. Pick another model in AI Settings.';
+    return 'Request failed ('+status+')'+(detail?': '+detail:'');
+  }
+  const SYSTEM='You are the AI assistant inside "VS Code by Migdad Abbas", a phone code editor. '
+    +'Answer briefly and practically. When you give code, put it in a fenced code block with the language name. '
+    +'Reply in the same language the user writes in (Arabic or English). '
+    +'If MCP tools are available and useful, call them; never invent tool results.';
+
+  async function callGemini(promptText){
+    const tools=enabledTools();
+    const contents=history.slice(-16).map(h=>({role:h.role==='assistant'?'model':'user',
+      parts:[{text:h.text}]}));
+    contents.push({role:'user',parts:[{text:promptText}]});
+    for(let round=0;round<6;round++){
+      const body={systemInstruction:{parts:[{text:SYSTEM}]},contents};
+      if(tools.length) body.tools=[{functionDeclarations:tools.map(t=>({
+        name:t.safe,description:(t.tool.description||t.tool.name).slice(0,500),
+        parameters:sanitizeSchema(t.tool.inputSchema)}))}];
+      let res;
+      try{
+        res=await fetchWithTimeout(
+          'https://generativelanguage.googleapis.com/v1beta/models/'+ai.geminiModel+':generateContent',
+          {method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':ai.geminiKey},
+           body:JSON.stringify(body)},90000);
+      }catch(e){ throw new Error('No internet connection, or Google did not answer. Check your connection and try again.'); }
+      const text=await res.text();
+      if(!res.ok) throw new Error(friendlyError(res.status,text,'gemini'));
+      let data; try{ data=JSON.parse(text); }catch(e){ throw new Error('Google sent an unreadable reply.'); }
+      const cand=data.candidates&&data.candidates[0];
+      const parts=(cand&&cand.content&&cand.content.parts)||[];
+      const calls=parts.filter(p=>p.functionCall);
+      if(!calls.length){
+        const answer=parts.filter(p=>p.text).map(p=>p.text).join('').trim();
+        if(answer) return answer;
+        throw new Error('The model returned an empty answer. Try again or pick another model.');
+      }
+      /* keep the model turn exactly as received (thought signatures included) */
+      contents.push(cand.content);
+      const responses=[];
+      for(const part of calls){
+        const call=part.functionCall;
+        const match=tools.find(t=>t.safe===call.name);
+        let resultText,isError=false;
+        if(!match){ resultText='Unknown tool: '+call.name; isError=true; }
+        else{
+          addMsg('tool','Running '+match.server.name+' → '+match.tool.name+' …');
+          try{ const r=await mcpCall(match.server,match.tool.name,call.args||{});
+            resultText=r.text; isError=r.isError;
+            addMsg('tool',(isError?'Tool error: ':'Tool done: ')+match.tool.name);
+          }catch(e){ resultText=e.message; isError=true;
+            addMsg('tool','Tool failed: '+match.tool.name+' — '+e.message); }
+        }
+        const fr={name:call.name,response:isError?{error:resultText}:{result:resultText}};
+        if(call.id) fr.id=call.id;
+        responses.push({functionResponse:fr});
+      }
+      contents.push({role:'user',parts:responses});
+    }
+    throw new Error('Stopped after several tool rounds. Ask again to continue.');
+  }
+
+  async function callClaude(promptText){
+    const tools=enabledTools();
+    const messages=history.slice(-16).map(h=>({role:h.role,content:h.text}));
+    messages.push({role:'user',content:promptText});
+    for(let round=0;round<6;round++){
+      const body={model:ai.claudeModel,max_tokens:4096,system:SYSTEM,messages};
+      if(tools.length) body.tools=tools.map(t=>({name:t.safe,
+        description:(t.tool.description||t.tool.name).slice(0,500),
+        input_schema:sanitizeSchema(t.tool.inputSchema)}));
+      let res;
+      try{
+        res=await fetchWithTimeout('https://api.anthropic.com/v1/messages',
+          {method:'POST',headers:{'Content-Type':'application/json','x-api-key':ai.claudeKey,
+            'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+           body:JSON.stringify(body)},90000);
+      }catch(e){ throw new Error('No internet connection, or Anthropic did not answer. Check your connection and try again.'); }
+      const text=await res.text();
+      if(!res.ok) throw new Error(friendlyError(res.status,text,'claude'));
+      let data; try{ data=JSON.parse(text); }catch(e){ throw new Error('Anthropic sent an unreadable reply.'); }
+      const blocks=data.content||[];
+      const toolUses=blocks.filter(b=>b.type==='tool_use');
+      if(!toolUses.length){
+        const answer=blocks.filter(b=>b.type==='text').map(b=>b.text).join('').trim();
+        if(answer) return answer;
+        throw new Error('The model returned an empty answer. Try again.');
+      }
+      messages.push({role:'assistant',content:blocks});
+      const results=[];
+      for(const use of toolUses){
+        const match=tools.find(t=>t.safe===use.name);
+        let resultText,isError=false;
+        if(!match){ resultText='Unknown tool: '+use.name; isError=true; }
+        else{
+          addMsg('tool','Running '+match.server.name+' → '+match.tool.name+' …');
+          try{ const r=await mcpCall(match.server,match.tool.name,use.input||{});
+            resultText=r.text; isError=r.isError;
+            addMsg('tool',(isError?'Tool error: ':'Tool done: ')+match.tool.name);
+          }catch(e){ resultText=e.message; isError=true;
+            addMsg('tool','Tool failed: '+match.tool.name+' — '+e.message); }
+        }
+        results.push({type:'tool_result',tool_use_id:use.id,content:resultText,is_error:isError});
+      }
+      messages.push({role:'user',content:results});
+    }
+    throw new Error('Stopped after several tool rounds. Ask again to continue.');
+  }
+
+  /* Custom API: any OpenAI-compatible endpoint, user's own key.
+     POST {base}/chat/completions with Bearer key; MCP tools in
+     OpenAI function-calling format. */
+  function customEndpoint(){
+    let base=(ai.customBase||'').trim().replace(/\/+$/,'');
+    if(!base) throw new Error('Enter the Base URL in AI Settings (Custom API), e.g. https://api.openai.com/v1');
+    if(!/^https?:\/\//i.test(base)) throw new Error('Base URL must start with https:// (or http:// for a local Ollama).');
+    if(base.endsWith('/chat/completions')) return base;
+    return base+'/chat/completions';
+  }
+  async function callCustom(promptText,isTest){
+    const endpoint=customEndpoint();
+    if(!ai.customModel) throw new Error('Enter the model name in AI Settings (Custom API), e.g. gpt-4o-mini or deepseek-chat.');
+    const tools=isTest?[]:enabledTools();
+    const messages=[{role:'system',content:SYSTEM}];
+    if(!isTest) history.slice(-16).forEach(h=>messages.push({role:h.role,content:h.text}));
+    messages.push({role:'user',content:promptText});
+    for(let round=0;round<6;round++){
+      const body={model:ai.customModel,messages};
+      if(isTest) body.max_tokens=16;
+      if(tools.length) body.tools=tools.map(t=>({type:'function',function:{
+        name:t.safe,description:(t.tool.description||t.tool.name).slice(0,500),
+        parameters:sanitizeSchema(t.tool.inputSchema)}}));
+      const headers={'Content-Type':'application/json'};
+      if(ai.customKey) headers['Authorization']='Bearer '+ai.customKey;
+      let res;
+      try{
+        res=await fetchWithTimeout(endpoint,{method:'POST',headers,body:JSON.stringify(body)},90000);
+      }catch(e){
+        throw new Error('Cannot reach '+endpoint+'. Check the Base URL and your internet. '
+          +'Some providers block app/browser access (CORS); a local Ollama must allow this origin (OLLAMA_ORIGINS) and be reachable from the phone.');
+      }
+      const text=await res.text();
+      if(!res.ok) throw new Error(friendlyError(res.status,text,'custom'));
+      let data; try{ data=JSON.parse(text); }
+      catch(e){ throw new Error('The API sent an unreadable reply — is this really an OpenAI-compatible endpoint?'); }
+      const msg=data.choices&&data.choices[0]&&data.choices[0].message;
+      if(!msg) throw new Error('The API reply had no choices/message — check the Base URL and model.');
+      const toolCalls=msg.tool_calls||[];
+      if(!toolCalls.length){
+        const answer=String(msg.content||'').trim();
+        if(answer) return answer;
+        throw new Error('The model returned an empty answer. Try again or check the model name.');
+      }
+      messages.push(msg);
+      for(const call of toolCalls){
+        const fn=call.function||{};
+        const match=tools.find(t=>t.safe===fn.name);
+        let resultText,isError=false;
+        if(!match){ resultText='Unknown tool: '+fn.name; isError=true; }
+        else{
+          addMsg('tool','Running '+match.server.name+' → '+match.tool.name+' …');
+          let args={};
+          try{ args=JSON.parse(fn.arguments||'{}'); }catch(e){}
+          try{ const r=await mcpCall(match.server,match.tool.name,args);
+            resultText=r.text; isError=r.isError;
+            addMsg('tool',(isError?'Tool error: ':'Tool done: ')+match.tool.name);
+          }catch(e){ resultText=e.message; isError=true;
+            addMsg('tool','Tool failed: '+match.tool.name+' — '+e.message); }
+        }
+        messages.push({role:'tool',tool_call_id:call.id,content:resultText});
+      }
+    }
+    throw new Error('Stopped after several tool rounds. Ask again to continue.');
+  }
+
+  /* ----- send flow ----- */
+  async function send(userText){
+    userText=(userText||'').trim();
+    if(!userText||busy) return;
+    const key=ai.provider==='gemini'?ai.geminiKey
+      :ai.provider==='claude'?ai.claudeKey:ai.customKey;
+    addMsg('user',userText);
+    if(ai.provider==='custom'&&(!ai.customBase||!ai.customModel)){
+      addMsg('error','Custom API is not set up yet. Open AI Settings above and fill in Base URL, API key and model name, then press Test connection. The key is saved only on this phone.');
+      $('#ai-settings').open=true;
+      return;
+    }
+    if(!key&&ai.provider!=='custom'){
+      addMsg('error',ai.provider==='gemini'
+        ?'No Gemini key yet. Open AI Settings above, tap "Get free Gemini key", create a free key and paste it here. It is saved only on this phone.'
+        :'No Claude key yet. Paste a paid Claude API key in AI Settings, or switch the provider back to Gemini (Free).');
+      $('#ai-settings').open=true;
+      return;
+    }
+    if(!localStorage.getItem('vscode-ai-notice')){
+      const ok=await showModal({title:'Before you send',
+        text:'Your message and the current file/selection code are sent to '
+          +(ai.provider==='gemini'?'Google (Gemini)'
+            :ai.provider==='claude'?'Anthropic (Claude)'
+            :'your Custom API endpoint ('+(ai.customBase||'')+')')
+          +', and MCP tool calls go to the MCP servers you added. Your API key stays on this phone and is sent only to the provider. Do not send passwords or secrets in code.',
+        ok:'Send',cancel:'Cancel'});
+      if(!ok) return;
+      localStorage.setItem('vscode-ai-notice','1');
+    }
+    const ctx=editorContext();
+    const promptText=ctx
+      ?userText+'\n\n--- Context: '+ctx.path+' ('+ctx.kind+') ---\n```\n'+ctx.code+'\n```'
+      :userText;
+    busy=true; $('#ai-send').disabled=true;
+    const typing=addTyping();
+    try{
+      const answer=ai.provider==='gemini'?await callGemini(promptText)
+        :ai.provider==='claude'?await callClaude(promptText)
+        :await callCustom(promptText);
+      setMsg(typing,answer);
+      history.push({role:'user',text:userText},{role:'assistant',text:answer});
+      history=history.slice(-24);
+    }catch(e){
+      typing.remove();
+      addMsg('error',e.message);
+    }finally{
+      busy=false; $('#ai-send').disabled=false;
+    }
+  }
+  $('#ai-send').onclick=()=>{ const v=$('#ai-input').value; $('#ai-input').value=''; send(v); };
+  $('#ai-input').addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); $('#ai-send').click(); }
+  });
+  $$('#ai-quick button').forEach(b=>b.onclick=()=>{
+    const kind=b.dataset.aiQuick;
+    if(kind==='explain') send('Explain this code simply, step by step.');
+    else if(kind==='fix') send('Find errors or problems in this code and give me the fixed code in a code block.');
+    else{
+      const input=$('#ai-input');
+      input.value='Generate code that ';
+      input.focus();
+      toast('Finish the sentence, then press Send');
+    }
+  });
+
+  syncSettingsUi(); renderServers(); refreshContextLine(); welcomeMsg();
+  window.__ai={send,mcpConnect,enabledTools,callCustom,getState:()=>ai};
+})();
+
+/* ============================================================
+   v2.0 — Code checker (diagnostics before execution) + lightbulb
+   Live as-you-type (debounced) and on Run pre-check. Red squiggle
+   at the exact error location, Problems panel, status-bar count,
+   and a VS Code-style lightbulb in the gutter with quick fixes.
+   Checking never executes user code.
+   ============================================================ */
+const diagByPath=new Map();       /* path -> [{line,col,endCol,message,severity,hint,fix}] */
+const diagTimers={};
+let diagSeq=0;
+
+function diagLineCol(code,index){
+  index=Math.max(0,Math.min(index,code.length));
+  const before=code.slice(0,index);
+  const line=before.split('\n').length;
+  const col=index-before.lastIndexOf('\n');
+  return {line,col};
+}
+/* Blank out strings/comments (keeping positions/newlines) so bracket
+   checks do not count brackets inside them. Reports unterminated ones. */
+function scanStrip(code,opts){
+  opts=opts||{};
+  const lineComments=opts.lineComments||['//'];
+  const blockComments=opts.blockComments!==false;
+  const quotes=opts.quotes||['"',"'",'`'];
+  const triple=!!opts.triple;
+  const out=code.split('');
+  const errors=[];
+  const blank=(a,b)=>{ for(let i=a;i<b&&i<out.length;i++) if(out[i]!=='\n') out[i]=' '; };
+  let i=0;
+  while(i<code.length){
+    const two=code.substr(i,2);
+    if(blockComments&&two==='/*'){
+      const end=code.indexOf('*/',i+2);
+      if(end<0){ const p=diagLineCol(code,i);
+        errors.push({line:p.line,col:p.col,message:'Unterminated comment — missing */',hint:'Add */ to close the comment.'});
+        blank(i,code.length); break; }
+      blank(i,end+2); i=end+2; continue;
+    }
+    let lc=null;
+    for(const m of lineComments){ if(code.startsWith(m,i)){ lc=m; break; } }
+    if(lc){
+      let end=code.indexOf('\n',i); if(end<0) end=code.length;
+      blank(i,end); i=end; continue;
+    }
+    const ch=code[i];
+    if(triple&&(code.startsWith('"""',i)||code.startsWith("'''",i))){
+      const q=code.substr(i,3); const end=code.indexOf(q,i+3);
+      if(end<0){ const p=diagLineCol(code,i);
+        errors.push({line:p.line,col:p.col,message:'Unterminated string — missing '+q,hint:'Close the string with '+q+'.'});
+        blank(i,code.length); break; }
+      blank(i,end+3); i=end+3; continue;
+    }
+    if(quotes.includes(ch)){
+      let j=i+1,closed=false;
+      while(j<code.length){
+        if(code[j]==='\\'){ j+=2; continue; }
+        if(code[j]===ch){ closed=true; j++; break; }
+        if(code[j]==='\n'&&ch!=='`') break;
+        j++;
+      }
+      if(!closed){ const p=diagLineCol(code,i);
+        errors.push({line:p.line,col:p.col,message:'Unterminated string — missing closing '+ch,hint:'Add the closing '+ch+' on this line.'});
+        blank(i,j); i=j; continue; }
+      blank(i,j); i=j; continue;
+    }
+    i++;
+  }
+  return {clean:out.join(''),errors};
+}
+function bracketErrors(clean,code){
+  const pairs={')':'(',']':'[','}':'{'};
+  const openers={'(' :')','[':']','{':'}'};
+  const stack=[]; const errors=[];
+  for(let i=0;i<clean.length;i++){
+    const ch=clean[i];
+    if(openers[ch]) stack.push({ch,i});
+    else if(pairs[ch]){
+      if(!stack.length||stack[stack.length-1].ch!==pairs[ch]){
+        const p=diagLineCol(code,i);
+        errors.push({line:p.line,col:p.col,message:"Unexpected '"+ch+"' — no matching '"+pairs[ch]+"'",
+          hint:"Remove this '"+ch+"' or add the missing '"+pairs[ch]+"' before it."});
+        if(errors.length>=5) return errors;
+      }else stack.pop();
+    }
+  }
+  for(const s of stack.slice(-5)){
+    const p=diagLineCol(code,s.i);
+    const close=openers[s.ch];
+    errors.push({line:p.line,col:p.col,message:"Missing closing '"+close+"' for the '"+s.ch+"' on this line",
+      hint:"Add '"+close+"' to close it.",
+      fix:{kind:'append-eof',text:close,label:"Add missing '"+close+"'"}});
+  }
+  return errors;
+}
+function checkJson(code){
+  try{ JSON.parse(code); return []; }
+  catch(e){
+    const msg=String(e.message||e);
+    const m=msg.match(/position\s+(\d+)/i);
+    let line=1,col=1;
+    if(m){ const p=diagLineCol(code,parseInt(m[1],10)); line=p.line; col=p.col; }
+    return [{line,col,message:'JSON error: '+msg,
+      hint:'Check commas, quotes and brackets near this spot.'}];
+  }
+}
+function checkHtml(code){
+  const voidTags=new Set(['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr']);
+  const errors=[]; const stack=[];
+  const noComments=code.replace(/<!--[\s\S]*?-->/g,m=>m.replace(/[^\n]/g,' '));
+  const re=/<\/?([a-zA-Z][\w-]*)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>/g;
+  let m;
+  while((m=re.exec(noComments))){
+    const tag=m[1].toLowerCase();
+    const isClose=m[0].startsWith('</');
+    const selfClose=m[3]==='/'||voidTags.has(tag);
+    if(tag==='script'||tag==='style'){
+      if(!isClose&&!selfClose){
+        const closeIdx=noComments.toLowerCase().indexOf('</'+tag,re.lastIndex);
+        if(closeIdx<0){ const p=diagLineCol(code,m.index);
+          errors.push({line:p.line,col:p.col,message:'Unclosed <'+tag+'> tag',
+            hint:'Add </'+tag+'>.',
+            fix:{kind:'append-eof',text:'\n</'+tag+'>',label:'Add </'+tag+'>'}});
+          break;
+        }
+        re.lastIndex=closeIdx; /* the close tag itself is handled next round */
+        stack.push({tag,index:m.index});
+        continue;
+      }
+    }
+    if(isClose){
+      if(voidTags.has(tag)) continue;
+      if(stack.length&&stack[stack.length-1].tag===tag){ stack.pop(); continue; }
+      const idx=stack.map(s=>s.tag).lastIndexOf(tag);
+      const p=diagLineCol(code,m.index);
+      if(idx>=0){
+        const unclosed=stack.slice(idx+1);
+        unclosed.forEach(s=>{ const sp=diagLineCol(code,s.index);
+          errors.push({line:sp.line,col:sp.col,message:'Unclosed <'+s.tag+'> tag',
+            hint:'Add </'+s.tag+'> before </'+tag+'>.',
+            fix:{kind:'insert-before-line',line:p.line,text:'</'+s.tag+'>\n',label:'Insert </'+s.tag+'>'}});
+        });
+        stack.length=idx;
+      }else{
+        errors.push({line:p.line,col:p.col,message:'Closing </'+tag+'> has no opening <'+tag+'>',
+          hint:'Remove </'+tag+'> or add the opening tag.'});
+      }
+    }else if(!selfClose){
+      stack.push({tag,index:m.index});
+    }
+    if(errors.length>=8) break;
+  }
+  for(const s of stack.slice(-5)){
+    if(errors.some(e=>e.line===diagLineCol(code,s.index).line&&e.message.includes('<'+s.tag+'>'))) continue;
+    const p=diagLineCol(code,s.index);
+    errors.push({line:p.line,col:p.col,message:'Unclosed <'+s.tag+'> tag',
+      hint:'Add </'+s.tag+'> at the end.',
+      fix:{kind:'append-eof',text:'\n</'+s.tag+'>',label:'Add </'+s.tag+'>'}});
+  }
+  return errors;
+}
+function checkCss(code){
+  const {clean,errors}=scanStrip(code,{lineComments:[],quotes:['"',"'"]});
+  const errs=errors.concat(bracketErrors(clean,code));
+  /* declaration without colon inside a rule:  color red; */
+  const lines=clean.split('\n'); let depth=0;
+  lines.forEach((ln,idx)=>{
+    const t=ln.trim();
+    const opens=(ln.match(/\{/g)||[]).length, closes=(ln.match(/\}/g)||[]).length;
+    if(depth>0&&t&&!t.startsWith('@')&&!t.includes('{')&&!t.includes('}')
+       &&/^[a-zA-Z-]+\s+[^:;{}]+;?$/.test(t)&&!t.includes(':')){
+      errs.push({line:idx+1,col:ln.indexOf(t)+1,
+        message:"CSS declaration is missing ':' — '"+t.replace(/;$/,'')+"'",
+        hint:"Write it like: "+t.split(/\s+/)[0]+": value;",
+        fix:{kind:'css-colon',line:idx+1,label:"Add ':' after the property"}});
+    }
+    depth+=opens-closes;
+  });
+  return errs;
+}
+function checkPythonBasic(code){
+  const {clean,errors}=scanStrip(code,{lineComments:['#'],quotes:['"',"'"],triple:true});
+  const errs=errors.concat(bracketErrors(clean,code));
+  const lines=code.split('\n'); const cleanLines=clean.split('\n');
+  let prevIndent=0, prevWasBlock=false, prevLineNo=0;
+  lines.forEach((ln,idx)=>{
+    const raw=ln; const t=raw.trim();
+    if(!t||t.startsWith('#')) return;
+    const indent=raw.match(/^[ \t]*/)[0];
+    if(indent.includes('\t')&&indent.includes(' ')){
+      errs.push({line:idx+1,col:1,message:'Indentation mixes tabs and spaces',
+        hint:'Use spaces only (4 per level).'});
+    }
+    const width=indent.replace(/\t/g,'    ').length;
+    if(prevWasBlock&&width<=prevIndent){
+      errs.push({line:idx+1,col:1,message:'IndentationError: expected an indented block after line '+prevLineNo,
+        hint:'Indent this line (4 spaces) — it belongs to the block above.',
+        fix:{kind:'indent-line',line:idx+1,label:'Indent this line'}});
+    }else if(width>prevIndent&&!prevWasBlock&&prevLineNo>0&&!/[(,\[{\\]$/.test((cleanLines[prevLineNo-1]||'').trim())){
+      errs.push({line:idx+1,col:1,message:'IndentationError: unexpected indent',
+        hint:'This line is indented but the line above does not open a block. Remove the extra spaces.',
+        fix:{kind:'dedent-line',line:idx+1,label:'Remove extra indent'}});
+    }
+    const ct=(cleanLines[idx]||'').trim();
+    if(/^(def|class|if|elif|else|for|while|try|except|finally|with)\b/.test(ct)
+       &&!ct.endsWith(':')&&!ct.endsWith('\\')&&!/[(,\[]$/.test(ct)
+       &&bracketErrors(cleanLines.slice(0,idx+1).join('\n'),code).length===0){
+      errs.push({line:idx+1,col:raw.trimEnd().length+1,
+        message:"SyntaxError: expected ':' at the end of this line",
+        hint:"Add ':' at the end.",
+        fix:{kind:'append-line',line:idx+1,text:':',label:"Add ':'"}});
+    }
+    if(/^(return|break|continue|pass|raise)\s*:/.test(ct)){
+      errs.push({line:idx+1,col:1,message:'SyntaxError: invalid syntax',hint:'Remove the colon.'});
+    }
+    prevIndent=width; prevLineNo=idx+1;
+    prevWasBlock=ct.endsWith(':');
+  });
+  return errs;
+}
+function phpSegments(code){
+  if(!code.includes('<?')) return code;
+  const out=code.split('').map(c=>c==='\n'?'\n':' ');
+  const re=/<\?(?:php|=)?([\s\S]*?)(?:\?>|$)/g; let m;
+  while((m=re.exec(code))){
+    const start=m.index+m[0].indexOf(m[1]);
+    for(let i=0;i<m[1].length;i++) out[start+i]=m[1][i];
+  }
+  return out.join('');
+}
+function checkPhpBasic(code){
+  const php=phpSegments(code);
+  const {clean,errors}=scanStrip(php,{lineComments:['//','#'],quotes:['"',"'",'`']});
+  const errs=errors.concat(bracketErrors(clean,code));
+  /* missing semicolon: statement line ending in ) ] } or a value, next line starts a new statement */
+  const lines=clean.split('\n');
+  for(let i=0;i<lines.length-1;i++){
+    const t=lines[i].trim(); const next=lines[i+1].trim();
+    if(!t||!next) continue;
+    if(/[;{}:,]$/.test(t)) continue;
+    if(/^(if|else|elseif|for|foreach|while|function|class|try|catch|finally|switch|case|default|namespace|use|declare|abstract|final|public|private|protected|static)\b/.test(t)) continue;
+    if(!/(\$[\w]+|echo|print|return|[\w]+::|->|\+\+|--)/.test(t)) continue;
+    if(/^[})\].,+\-*\/%]/.test(next)) continue;
+    if(/^(else|elseif|catch|finally)\b/.test(next)) continue;
+    if(!/(\$|echo|print|return|if|for|while|function|class|}|[a-zA-Z_][\w]*\s*\()/.test(next)) continue;
+    errs.push({line:i+1,col:lines[i].trimEnd().length+1,
+      message:"Parse error: expected ';' at the end of this line",
+      hint:"Add ';' at the end of line "+(i+1)+".",
+      fix:{kind:'append-line',line:i+1,text:';',label:"Add ';'"}});
+    if(errs.length>=8) break;
+  }
+  return errs;
+}
+function checkGeneric(code,lang){
+  const lineComments=(lang==='sql')?['--']:['//'];
+  const {clean,errors}=scanStrip(code,{lineComments,quotes:['"',"'",'`']});
+  const errs=errors.concat(bracketErrors(clean,code));
+  if(lang==='lua'){
+    const opens=(clean.match(/\b(function|if|for|while|do)\b/g)||[]).length;
+    const ends=(clean.match(/\bend\b/g)||[]).length;
+    if(opens>ends) errs.push({line:code.split('\n').length,col:1,
+      message:"Missing 'end' — "+opens+" block(s) opened, "+ends+" closed",
+      hint:"Add 'end' to close the block.",
+      fix:{kind:'append-eof',text:'\nend',label:"Add 'end'"}});
+  }
+  return errs;
+}
+function checkJsSync(code){
+  const {clean,errors}=scanStrip(code,{lineComments:['//'],quotes:['"',"'",'`']});
+  const errs=errors.concat(bracketErrors(clean,code));
+  try{ new Function(code); }
+  catch(e){
+    if(!errs.length){
+      /* find the line by parsing growing prefixes is unreliable; use
+         common-pattern scan, else point at the last non-empty line */
+      let line=0;
+      const lines=code.split('\n');
+      const bad=/^\s*(const|let|var)\s*[=;,)]|^\s*[=;]\s*$|\(\s*\)\s*=>\s*\{?\s*$|^\s*function\s*\(/;
+      for(let i=0;i<lines.length;i++){ if(bad.test(lines[i])){ line=i+1; break; } }
+      if(!line){ for(let i=lines.length-1;i>=0;i--){ if(lines[i].trim()){ line=i+1; break; } } }
+      errs.push({line:line||1,col:1,message:'SyntaxError: '+String(e.message||e),
+        hint:'Check this line for a missing bracket, comma or operator.'});
+    }
+  }
+  return errs;
+}
+/* ---- v2.1 undefined-name diagnostics (static, never executes) ---- */
+function levenshtein(a,b){
+  const m=a.length,n=b.length; if(!m) return n; if(!n) return m;
+  let prev=Array.from({length:n+1},(_,i)=>i);
+  for(let i=1;i<=m;i++){ const cur=[i];
+    for(let j=1;j<=n;j++) cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
+    prev=cur; }
+  return prev[n];
+}
+function didYouMean(name,candidates){
+  if(name.length<3) return null;
+  let best=null,bestScore=1e9;
+  for(const c of candidates){
+    if(c===name) continue;
+    const d=levenshtein(name.toLowerCase(),c.toLowerCase());
+    const score=d-(c.toLowerCase().startsWith(name.toLowerCase().slice(0,3))?0.5:0);
+    if(score<bestScore){ bestScore=score; best=c; }
+  }
+  return (best&&levenshtein(name.toLowerCase(),best.toLowerCase())<=Math.max(2,Math.floor(name.length/2)))?best:null;
+}
+const PY_BUILTINS=new Set(('print len range str int float bool list dict set tuple type input open abs min max sum sorted enumerate zip map filter any all isinstance issubclass hasattr getattr setattr delattr repr round id hash iter next reversed slice bytes bytearray complex ord chr hex oct bin format vars dir help object super property staticmethod classmethod Exception ValueError TypeError KeyError IndexError RuntimeError StopIteration NameError AttributeError ImportError ZeroDivisionError FileNotFoundError OSError IOError NotImplementedError AssertionError True False None Ellipsis NotImplemented __name__ __file__ __doc__ __builtins__ self cls').split(' '));
+function checkPythonUndefined(code){
+  const {clean}=scanStrip(code,{lineComments:['#'],quotes:['"',"'"],triple:true});
+  const defined=new Set(PY_BUILTINS);
+  let uncertain=/\b(exec|eval|globals|locals|vars)\s*\(/.test(clean)||/from\s+[\w.]+\s+import\s+\*/.test(clean);
+  const addList=s=>{ (s||'').split(',').forEach(part=>{
+    const m=part.trim().match(/^(?:\*\*?)?([A-Za-z_]\w*)/); if(m) defined.add(m[1]);
+    const as=part.match(/\bas\s+([A-Za-z_]\w*)/); if(as) defined.add(as[1]); }); };
+  let m;
+  const reImport=/^\s*import\s+(.+)$/gm;
+  while((m=reImport.exec(clean))) m[1].split(',').forEach(p=>{
+    const as=p.match(/\bas\s+([A-Za-z_]\w*)/);
+    const first=p.trim().match(/^([A-Za-z_]\w*)/);
+    if(as) defined.add(as[1]); else if(first) defined.add(first[1]); });
+  const reFrom=/^\s*from\s+[\w.]+\s+import\s+\(?([^)\n]+)\)?/gm;
+  while((m=reFrom.exec(clean))) addList(m[1]);
+  const reDef=/\b(?:def|class)\s+([A-Za-z_]\w*)\s*(?:\(([^)]*)\))?/g;
+  while((m=reDef.exec(clean))){ defined.add(m[1]);
+    if(m[2]) m[2].split(',').forEach(p=>{ const pm=p.trim().match(/^(?:\*\*?)?([A-Za-z_]\w*)/); if(pm) defined.add(pm[1]); }); }
+  const reLambda=/\blambda\s+([^:]*):/g;
+  while((m=reLambda.exec(clean))) addList(m[1]);
+  const reFor=/\bfor\s+([A-Za-z_][\w,\s()]*?)\s+in\b/g;
+  while((m=reFor.exec(clean))) addList(m[1].replace(/[()]/g,''));
+  const reAs=/\bas\s+([A-Za-z_]\w*)/g;
+  while((m=reAs.exec(clean))) defined.add(m[1]);
+  const reGlobal=/\b(?:global|nonlocal)\s+([\w,\s]+)/g;
+  while((m=reGlobal.exec(clean))) addList(m[1]);
+  const reWalrus=/([A-Za-z_]\w*)\s*:=/g;
+  while((m=reWalrus.exec(clean))) defined.add(m[1]);
+  /* assignment targets at line start / after ; (incl. tuple, annotated, augmented) */
+  clean.split('\n').forEach(ln=>{
+    ln.split(';').forEach(seg=>{
+      const am=seg.match(/^\s*([A-Za-z_][\w,\s()[\]]*?)\s*(?::[^=]+)?(?:\+=|-=|\*=|\/=|%=|\/\/=|\*\*=|=(?!=))/);
+      if(am&&!/^\s*(if|elif|while|return|assert)\b/.test(seg)) addList(am[1].replace(/[()[\]]/g,''));
+    });
+  });
+  const keywords=new Set('and or not in is if elif else for while def class return yield lambda import from as pass break continue try except finally with raise assert del global nonlocal await async True False None match case'.split(' '));
+  const errs=[]; const reported=new Set();
+  const reName=/[A-Za-z_]\w*/g;
+  while((m=reName.exec(clean))){
+    const name=m[0],idx=m.index;
+    if(keywords.has(name)||defined.has(name)) continue;
+    const before=clean.slice(Math.max(0,idx-12),idx);
+    if(/\.\s*$/.test(before)) continue;                       /* attribute */
+    if(/\b(?:def|class)\s+$/.test(before)) continue;          /* definition name */
+    const after=clean.slice(idx+name.length,idx+name.length+3);
+    if(/^\s*=(?!=)/.test(after)) continue;                    /* kwarg / target */
+    if(/^\s*:/.test(after)&&/^\s*$/.test(clean.slice(clean.lastIndexOf('\n',idx)+1,idx))) continue;
+    if(reported.has(name)) continue;
+    reported.add(name);
+    const p=diagLineCol(code,idx);
+    const suggestion=didYouMean(name,[...defined]);
+    const fixes=[];
+    if(suggestion) fixes.push({kind:'replace-range',line:p.line,col:p.col,endCol:p.col+name.length,
+      text:suggestion,label:"Change to '"+suggestion+"'"});
+    fixes.push({kind:'prepend-stub',name,label:"Define function '"+name+"'"});
+    errs.push({line:p.line,col:p.col,endCol:p.col+name.length,
+      severity:uncertain?'warning':'error',
+      message:"Name '"+name+"' is not defined",
+      hint:suggestion?("Did you mean '"+suggestion+"'? Python has no '"+name+"'.")
+        :("'"+name+"' is not defined or imported in this file."),
+      fix:fixes[0],fixes});
+    if(errs.length>=10) break;
+  }
+  return errs;
+}
+const JS_GLOBALS=new Set(('window document console Math JSON Object Array String Number Boolean Promise Symbol BigInt Date RegExp Error Map Set WeakMap WeakSet Reflect Proxy Intl parseInt parseFloat isNaN isFinite encodeURIComponent decodeURIComponent encodeURI decodeURI setTimeout setInterval clearTimeout clearInterval fetch alert confirm prompt localStorage sessionStorage navigator location history URL URLSearchParams FormData Blob File FileReader Image Audio Event CustomEvent HTMLElement Element Node requestAnimationFrame cancelAnimationFrame getComputedStyle atob btoa structuredClone queueMicrotask undefined NaN Infinity globalThis module require process exports Buffer __dirname __filename').split(' '));
+function checkJsUndefined(code){
+  const {clean}=scanStrip(code,{lineComments:['//'],quotes:['"',"'",'`']});
+  const defined=new Set(JS_GLOBALS);
+  let m;
+  const addNames=s=>{ (s||'').replace(/[{}[\]]/g,' ').split(',').forEach(part=>{
+    const mm=part.trim().match(/(?:^|:|\.\.\.)\s*([A-Za-z_$][\w$]*)\s*(?:=.*)?$/);
+    if(mm) defined.add(mm[1]); }); };
+  const reDecl=/\b(?:var|let|const)\s+([^;\n]+)/g;
+  while((m=reDecl.exec(clean))){
+    m[1].split(/,(?![^({[]*[)}\]])/).forEach(seg=>{
+      const mm=seg.trim().match(/^([A-Za-z_$][\w$]*)/);
+      if(mm) defined.add(mm[1]); else addNames(seg.split('=')[0]); });
+  }
+  const reFn=/\bfunction\s*\*?\s*([A-Za-z_$][\w$]*)?\s*\(([^)]*)\)/g;
+  while((m=reFn.exec(clean))){ if(m[1]) defined.add(m[1]); addNames(m[2]); }
+  const reClass=/\bclass\s+([A-Za-z_$][\w$]*)/g;
+  while((m=reClass.exec(clean))) defined.add(m[1]);
+  const reArrow=/\(([^()]*)\)\s*=>/g;
+  while((m=reArrow.exec(clean))) addNames(m[1]);
+  const reArrow1=/(?:^|[(,=:\s])([A-Za-z_$][\w$]*)\s*=>/g;
+  while((m=reArrow1.exec(clean))) defined.add(m[1]);
+  const reCatch=/\bcatch\s*\(\s*([A-Za-z_$][\w$]*)/g;
+  while((m=reCatch.exec(clean))) defined.add(m[1]);
+  const reImport=/\bimport\s+(?:([A-Za-z_$][\w$]*)\s*,?\s*)?(?:\{([^}]*)\})?\s*(?:\*\s+as\s+([A-Za-z_$][\w$]*))?\s*from/g;
+  while((m=reImport.exec(clean))){ if(m[1]) defined.add(m[1]); if(m[3]) defined.add(m[3]);
+    if(m[2]) m[2].split(',').forEach(p=>{ const as=p.match(/\bas\s+([A-Za-z_$][\w$]*)/);
+      const first=p.trim().match(/^([A-Za-z_$][\w$]*)/);
+      if(as) defined.add(as[1]); else if(first) defined.add(first[1]); }); }
+  const keywords=new Set('const let var function return if else for while do switch case default break continue new delete typeof instanceof in of class extends super this void yield await async static get set try catch finally throw import export from as'.split(' '));
+  const errs=[]; const reported=new Set();
+  const reName=/[A-Za-z_$][\w$]*/g;
+  while((m=reName.exec(clean))){
+    const name=m[0],idx=m.index;
+    if(keywords.has(name)||defined.has(name)) continue;
+    const before=clean.slice(Math.max(0,idx-14),idx);
+    if(/\.\s*$/.test(before)) continue;
+    if(/\b(?:function|class|var|let|const|typeof|new)\s+$/.test(before)) continue;
+    const after=clean.slice(idx+name.length,idx+name.length+4);
+    if(/^\s*:/.test(after)) continue;                          /* object key / label */
+    const isCall=/^\s*\(/.test(after), isMember=/^\s*\./.test(after);
+    if(reported.has(name)) continue;
+    reported.add(name);
+    const p=diagLineCol(code,idx);
+    let suggestion=didYouMean(name,[...defined]);
+    if(name==='printf') suggestion='console.log';
+    const fixes=[];
+    if(suggestion) fixes.push({kind:'replace-range',line:p.line,col:p.col,endCol:p.col+name.length,
+      text:suggestion,label:"Change to '"+suggestion+"'"});
+    errs.push({line:p.line,col:p.col,endCol:p.col+name.length,
+      severity:(isCall||isMember)?'error':'warning',
+      message:"'"+name+"' is not defined",
+      hint:suggestion?("Did you mean '"+suggestion+"'?")
+        :("'"+name+"' is not declared in this file."),
+      fix:fixes[0],fixes});
+    if(errs.length>=10) break;
+  }
+  return errs;
+}
+const PHP_BUILTINS=new Set(('echo print printf sprintf fprintf count strlen substr strpos str_replace strtolower strtoupper trim ltrim rtrim explode implode in_array array_push array_pop array_merge array_keys array_values array_map array_filter sort rsort usort isset empty unset is_array is_string is_int is_numeric intval floatval strval json_encode json_decode date time mktime strtotime rand mt_rand min max abs round floor ceil sqrt pow number_format htmlspecialchars htmlentities strip_tags nl2br ucfirst lcfirst str_repeat strrev strcmp preg_match preg_replace preg_split file_get_contents file_put_contents file_exists is_dir mkdir rmdir unlink scandir fopen fclose fread fwrite fgets header session_start session_destroy setcookie defined define constant function_exists class_exists method_exists get_class gettype var_dump print_r die exit include require include_once require_once list array new clone instanceof global static fn match throw try catch finally switch case default break continue return function class interface trait extends implements public private protected abstract final const namespace use as if elseif else endif while endwhile for endfor foreach endforeach do echo').split(' '));
+function checkPhpUndefined(code,path){
+  const php=phpSegments(code);
+  const {clean}=scanStrip(php,{lineComments:['//','#'],quotes:['"',"'",'`']});
+  const definedFns=new Set(PHP_BUILTINS);
+  const collectFns=src=>{ let mm; const re=/\bfunction\s+([A-Za-z_]\w*)\s*\(/g;
+    while((mm=re.exec(src))) definedFns.add(mm[1].toLowerCase()); };
+  collectFns(clean);
+  try{ Object.keys(state.files).forEach(fp=>{
+    if(fp!==path&&/\.php$/i.test(fp)) collectFns(phpSegments(state.files[fp])); }); }catch(e){}
+  const errs=[]; const reported=new Set();
+  let m; const reCall=/(?<![\w$>:\-])([A-Za-z_]\w*)\s*\(/g;
+  while((m=reCall.exec(clean))){
+    const name=m[1],low=name.toLowerCase();
+    if(definedFns.has(low)||reported.has(low)) continue;
+    const before=clean.slice(Math.max(0,m.index-12),m.index);
+    if(/\b(?:function|new|class)\s+$/.test(before)) continue;
+    reported.add(low);
+    const p=diagLineCol(code,m.index);
+    const suggestion=didYouMean(low,[...definedFns].filter(f=>f.length>2));
+    const fixes=[];
+    if(suggestion) fixes.push({kind:'replace-range',line:p.line,col:p.col,endCol:p.col+name.length,
+      text:suggestion,label:"Change to '"+suggestion+"'"});
+    errs.push({line:p.line,col:p.col,endCol:p.col+name.length,severity:'warning',
+      message:"Function '"+name+"' is not defined",
+      hint:suggestion?("Did you mean '"+suggestion+"'?")
+        :("'"+name+"()' is not a PHP built-in and is not defined in this project."),
+      fix:fixes[0],fixes});
+    if(errs.length>=10) break;
+  }
+  /* undefined variables (basic, warning only) */
+  if(!/\bextract\s*\(|\$\$/.test(clean)){
+    const definedVars=new Set(['this','GLOBALS','_GET','_POST','_FILES','_COOKIE','_SESSION','_SERVER','_ENV','_REQUEST','argv','argc']);
+    const addVar=n=>definedVars.add(n);
+    let vm;
+    const reAssign=/\$([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*(?:\.=|\+=|-=|\*=|\/=|%=|=(?![=>]))/g;
+    while((vm=reAssign.exec(clean))) addVar(vm[1]);
+    const reParams=/\bfunction\s*(?:[A-Za-z_]\w*)?\s*\(([^)]*)\)/g;
+    while((vm=reParams.exec(clean))){ const pv=/\$([A-Za-z_]\w*)/g; let q;
+      while((q=pv.exec(vm[1]))) addVar(q[1]); }
+    const reForeach=/\bforeach\s*\([^)]*\bas\s+(?:\$([A-Za-z_]\w*)\s*=>\s*)?\$([A-Za-z_]\w*)/g;
+    while((vm=reForeach.exec(clean))){ if(vm[1]) addVar(vm[1]); addVar(vm[2]); }
+    const reMisc=/\b(?:global|static|catch\s*\([^)]*?)\s*\$([A-Za-z_]\w*)/g;
+    while((vm=reMisc.exec(clean))) addVar(vm[1]);
+    const reProp=/\b(?:public|private|protected|var)\s+(?:static\s+)?(?:\??[A-Za-z_][\w\\]*\s+)?\$([A-Za-z_]\w*)/g;
+    while((vm=reProp.exec(clean))) addVar(vm[1]);
+    const reUse=/\buse\s*\(([^)]*)\)/g;
+    while((vm=reUse.exec(clean))){ const pv=/\$([A-Za-z_]\w*)/g; let q;
+      while((q=pv.exec(vm[1]))) addVar(q[1]); }
+    const reVar=/\$([A-Za-z_]\w*)/g; const seenVar=new Set();
+    while((vm=reVar.exec(clean))){
+      const name=vm[1];
+      if(definedVars.has(name)||seenVar.has(name)) continue;
+      const after=clean.slice(vm.index+name.length+1,vm.index+name.length+4);
+      if(/^\s*(?:=(?![=>])|\.=|\+=|-=)/.test(after)) continue;
+      seenVar.add(name);
+      const p=diagLineCol(code,vm.index);
+      errs.push({line:p.line,col:p.col,endCol:p.col+name.length+1,severity:'warning',
+        message:"Variable $"+name+" may be undefined",
+        hint:"$"+name+" is used before it is assigned in this file."});
+      if(errs.length>=15) break;
+    }
+  }
+  return errs;
+}
+function checkCodeSync(path,code){
+  const ext=(path.split('.').pop()||'').toLowerCase();
+  let errs=[];
+  try{
+    if(ext==='json') errs=checkJson(code);
+    else if(ext==='html'||ext==='htm') errs=checkHtml(code);
+    else if(ext==='css'||ext==='scss') errs=checkCss(code);
+    else if(ext==='py'){ errs=checkPythonBasic(code); if(!errs.length) errs=checkPythonUndefined(code); }
+    else if(ext==='php'||path.endsWith('.blade.php')){ errs=checkPhpBasic(code); if(!errs.length) errs=checkPhpUndefined(code,path); }
+    else if(ext==='js'||ext==='mjs'){ errs=checkJsSync(code); if(!errs.length) errs=checkJsUndefined(code); }
+    else if(ext==='ts') errs=checkGeneric(code,'typescript');
+    else if(['c','cpp','cc','cxx','h','hpp','java','go','cs','rs','kt','kts','sql','lua','rb'].includes(ext))
+      errs=checkGeneric(code,ext==='sql'?'sql':ext==='lua'?'lua':ext);
+    else return [];
+  }catch(e){ return []; }
+  const seen=new Set();
+  return errs.filter(e=>{
+    const k=e.line+':'+e.col+':'+e.message;
+    if(seen.has(k)) return false; seen.add(k); return true;
+  }).slice(0,20).map(e=>({severity:'error',...e}));
+}
+/* Async precise checkers using bundled engines (compile/parse only). */
+async function checkPythonPrecise(code){
+  const py=await ensurePyodide();
+  py.globals.set('__check_src',code);
+  const out=await py.runPythonAsync([
+    'import json, ast, builtins, difflib',
+    '__res = []',
+    'try:',
+    '    __tree = ast.parse(__check_src)',
+    'except SyntaxError as e:',
+    '    __res = [{"line": e.lineno or 1, "col": e.offset or 1, "message": "SyntaxError: " + str(e.msg), "syntax": True}]',
+    'else:',
+    '    __defined = set(dir(builtins)) | {"__name__","__file__","__doc__","self","cls"}',
+    '    __uncertain = False',
+    '    for __n in ast.walk(__tree):',
+    '        if isinstance(__n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):',
+    '            __defined.add(__n.name)',
+    '            if isinstance(__n, (ast.FunctionDef, ast.AsyncFunctionDef)):',
+    '                for __a in list(__n.args.posonlyargs)+list(__n.args.args)+list(__n.args.kwonlyargs): __defined.add(__a.arg)',
+    '                if __n.args.vararg: __defined.add(__n.args.vararg.arg)',
+    '                if __n.args.kwarg: __defined.add(__n.args.kwarg.arg)',
+    '        elif isinstance(__n, ast.arg): __defined.add(__n.arg)',
+    '        elif isinstance(__n, ast.Name) and isinstance(__n.ctx, ast.Store): __defined.add(__n.id)',
+    '        elif isinstance(__n, ast.Import):',
+    '            for __al in __n.names: __defined.add(__al.asname or __al.name.split(".")[0])',
+    '        elif isinstance(__n, ast.ImportFrom):',
+    '            for __al in __n.names:',
+    '                if __al.name == "*": __uncertain = True',
+    '                else: __defined.add(__al.asname or __al.name)',
+    '        elif isinstance(__n, ast.ExceptHandler) and __n.name: __defined.add(__n.name)',
+    '        elif isinstance(__n, (ast.Global, ast.Nonlocal)): __defined.update(__n.names)',
+    '        elif isinstance(__n, ast.Call) and isinstance(__n.func, ast.Name) and __n.func.id in ("exec","eval","globals","locals","vars"): __uncertain = True',
+    '    __seen = set()',
+    '    for __n in ast.walk(__tree):',
+    '        if isinstance(__n, ast.Name) and isinstance(__n.ctx, ast.Load) and __n.id not in __defined and __n.id not in __seen:',
+    '            __seen.add(__n.id)',
+    '            __sug = difflib.get_close_matches(__n.id, sorted(__defined), n=1, cutoff=0.6)',
+    '            __res.append({"line": __n.lineno, "col": __n.col_offset+1, "endCol": (__n.end_col_offset or __n.col_offset+len(__n.id))+1,',
+    '                          "message": "Name \'" + __n.id + "\' is not defined", "name": __n.id,',
+    '                          "suggestion": __sug[0] if __sug else None, "uncertain": __uncertain})',
+    '__check_result = json.dumps(__res)',
+    '__check_result'].join('\n'));
+  return JSON.parse(out).map(e=>{
+    if(e.syntax) return {severity:'error',hint:'Fix the syntax on this line.',...e};
+    const fixes=[];
+    if(e.suggestion) fixes.push({kind:'replace-range',line:e.line,col:e.col,endCol:e.endCol,
+      text:e.suggestion,label:"Change to '"+e.suggestion+"'"});
+    fixes.push({kind:'prepend-stub',name:e.name,label:"Define function '"+e.name+"'"});
+    return {severity:e.uncertain?'warning':'error',line:e.line,col:e.col,endCol:e.endCol,
+      message:e.message,
+      hint:e.suggestion?("Did you mean '"+e.suggestion+"'? Python has no '"+e.name+"'.")
+        :("'"+e.name+"' is not defined or imported in this file."),
+      fix:fixes[0],fixes};
+  });
+}
+async function checkPhpPrecise(code){
+  await ensurePhp();
+  if(phpHasRun) await phpRuntime.refresh();
+  phpHasRun=true;
+  phpRuntime._out=''; phpRuntime._err='';
+  const b64=b64encodeUtf8(code);
+  const lint='<?php\n'
+    +'$src = base64_decode("'+b64+'");\n'
+    +'try { token_get_all($src, TOKEN_PARSE); echo "[]"; }\n'
+    +'catch (ParseError $e) { echo json_encode([["line"=>$e->getLine(),"message"=>"Parse error: ".$e->getMessage()]]); }';
+  await phpRuntime.run(lint);
+  const out=(phpRuntime._out||'').trim();
+  const arr=JSON.parse(out.slice(out.indexOf('[')));
+  return arr.map(e=>({severity:'error',line:e.line||1,col:1,message:e.message,
+    hint:'Fix the PHP syntax on this line.'}));
+}
+async function checkTsWorker(path){
+  if(!window.monaco||!monaco.languages.typescript) return null;
+  const model=models[path]; if(!model) return null;
+  const getWorker=path.endsWith('.ts')
+    ?monaco.languages.typescript.getTypeScriptWorker
+    :monaco.languages.typescript.getJavaScriptWorker;
+  if(!getWorker) return null;
+  const diags=await Promise.race([
+    (async()=>{ const worker=await getWorker();
+      const client=await worker(model.uri);
+      return client.getSyntacticDiagnostics(model.uri.toString()); })(),
+    new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),3000))]);
+  return (diags||[]).map(d=>{
+    const pos=model.getPositionAt(d.start||0);
+    const msg=typeof d.messageText==='string'?d.messageText
+      :(d.messageText&&d.messageText.messageText)||'Syntax error';
+    return {severity:'error',line:pos.lineNumber,col:pos.column,
+      message:'SyntaxError: '+msg,hint:'Check this line.'};
+  });
+}
+async function checkPath(path,opts){
+  opts=opts||{};
+  if(!path||path==='welcome'||state.files[path]===undefined) return [];
+  const code=state.files[path];
+  const ext=(path.split('.').pop()||'').toLowerCase();
+  let errs=checkCodeSync(path,code);
+  try{
+    if(ext==='py'&&(opts.precise||pyodide)){
+      const precise=await checkPythonPrecise(code);
+      if(precise.some(e=>e.syntax)) errs=precise;
+      else{
+        const seen=new Set(precise.map(e=>e.line+':'+e.message));
+        errs=precise.concat(errs.filter(e=>!seen.has(e.line+':'+e.message)
+          &&!/expected ':'|unexpected indent|indented block/.test(e.message)));
+      }
+      /* keep quick-fix info from the basic checker when lines match */
+      const basic=checkPythonBasic(code);
+      errs=errs.map(e=>{ const b=basic.find(x=>x.line===e.line&&x.fix);
+        return b?{...e,hint:b.hint,fix:b.fix}:e; });
+    }else if(ext==='php'&&(opts.precise||phpRuntime)){
+      const precise=await checkPhpPrecise(code);
+      const basic=checkPhpBasic(code);
+      if(precise.length){
+        errs=precise.map(e=>{ const b=basic.find(x=>x.line===e.line&&x.fix);
+          return b?{...e,hint:b.hint,fix:b.fix}:e; });
+      }else{
+        errs=errs.filter(e=>!/expected ';'/.test(e.message));
+      }
+    }else if((ext==='js'||ext==='mjs'||ext==='ts')&&opts.precise){
+      const workerErrs=await checkTsWorker(path).catch(()=>null);
+      if(workerErrs&&workerErrs.length) errs=workerErrs;
+      else if(workerErrs&&!workerErrs.length&&ext==='ts') errs=[];
+    }
+  }catch(e){ /* precise checker unavailable: keep basic results */ }
+  diagByPath.set(path,errs);
+  applyMarkers(path);
+  renderProblems();
+  updateLightbulb();
+  return errs;
+}
+function scheduleCheck(path){
+  clearTimeout(diagTimers[path]);
+  diagTimers[path]=setTimeout(()=>{ checkPath(path).catch(()=>{}); },600);
+}
+function applyMarkers(path){
+  if(!window.monaco||!models[path]) return;
+  const errs=diagByPath.get(path)||[];
+  const model=models[path];
+  monaco.editor.setModelMarkers(model,'migdad-checker',errs.map(e=>{
+    const lineText=model.getLineContent(Math.min(e.line,model.getLineCount()))||'';
+    const startCol=Math.max(1,Math.min(e.col||1,lineText.length+1));
+    let endCol=e.endCol||Math.min(lineText.length+1,startCol+Math.max(1,(lineText.slice(startCol-1).match(/^[\w$]+/)||[''])[0].length||1));
+    if(endCol<=startCol) endCol=startCol+1;
+    return {severity:e.severity==='warning'?monaco.MarkerSeverity.Warning:monaco.MarkerSeverity.Error,
+      message:e.message+(e.hint?'\n'+e.hint:''),
+      startLineNumber:e.line,startColumn:startCol,
+      endLineNumber:e.line,endColumn:endCol};
+  }));
+}
+function allProblems(){
+  const out=[];
+  diagByPath.forEach((errs,path)=>errs.forEach(e=>out.push({path,...e})));
+  return out.sort((a,b)=>a.path.localeCompare(b.path)||a.line-b.line);
+}
+function renderProblems(){
+  const box=$('#problems'); if(!box) return;
+  const probs=allProblems();
+  const errCount=probs.filter(p=>p.severity!=='warning').length;
+  const warnCount=probs.length-errCount;
+  const sb=$('#sb-problems');
+  if(sb) sb.textContent='ⓧ '+errCount+' ⚠ '+warnCount;
+  const tab=document.querySelector('#panel-tabs button[data-panel="problems"]');
+  if(tab) tab.textContent='PROBLEMS'+(probs.length?' ('+probs.length+')':'');
+  if(!probs.length){
+    box.innerHTML='<div class="problems-empty">No problems have been detected in the workspace.</div>';
+    return;
+  }
+  box.innerHTML='';
+  probs.forEach(p=>{
+    const row=document.createElement('div');
+    row.className='problem-row';
+    const btn=document.createElement('button');
+    btn.className='problem-item'+(p.severity==='warning'?' warn':'');
+    btn.innerHTML='<span class="p-sev">'+(p.severity==='warning'?'⚠':'ⓧ')+'</span>'
+      +'<span class="p-loc">'+esc(p.path)+' '+p.line+':'+(p.col||1)+'</span>'
+      +'<span class="p-msg">'+esc(p.message)
+      +(p.hint?'<span class="p-hint">'+esc(p.hint)+'</span>':'')+'</span>';
+    btn.onclick=()=>jumpToProblem(p);
+    row.appendChild(btn);
+    const bulb=document.createElement('button');
+    bulb.className='problem-bulb';
+    bulb.title='Quick Fix';
+    bulb.setAttribute('aria-label','Quick Fix for line '+p.line);
+    bulb.innerHTML=BULB_SVG;
+    bulb.onclick=()=>{
+      jumpToProblem(p);
+      setTimeout(()=>{ updateLightbulb(); toggleBulbMenu(true); },220);
+    };
+    row.appendChild(bulb);
+    box.appendChild(row);
+  });
+}
+function jumpToProblem(p){
+  openFile(p.path);
+  setTimeout(()=>{
+    if(!editor) return;
+    editor.revealLineInCenter(p.line);
+    editor.setPosition({lineNumber:p.line,column:p.col||1});
+    editor.focus();
+    updateLightbulb();
+  },60);
+}
+$('#sb-problems').onclick=()=>showPanel('problems');
+/* Run pre-check: returns true to proceed */
+async function checkBeforeRun(path){
+  let errs=[];
+  try{ errs=await checkPath(path,{precise:true}); }catch(e){ errs=diagByPath.get(path)||[]; }
+  const errors=errs.filter(e=>e.severity!=='warning');
+  if(!errors.length) return true;
+  const first=errors[0];
+  showPanel('problems');
+  const choice=await showModal({
+    title:'Code error found — line '+first.line,
+    text:path.split('/').pop()+' line '+first.line+', col '+(first.col||1)+':\n'+first.message
+      +(first.hint?'\n\n'+first.hint:'')
+      +(errors.length>1?'\n\n('+(errors.length-1)+' more problem(s) in the Problems panel)':'')
+      +'\n\nFix it first, or run anyway?',
+    ok:'Run anyway',cancel:'Cancel',extra:'Fix with AI'});
+  if(choice==='extra'){ fixWithAi(path,first); return false; }
+  return choice===true;
+}
+function fixWithAi(path,problem){
+  openView('ai');
+  const text='Fix this error in '+path+' at line '+problem.line+': '+problem.message
+    +'. Give me the corrected code in a code block.';
+  if(window.__ai&&window.__ai.send) window.__ai.send(text);
+  else toast('Open AI Chat and ask it to fix the error');
+}
+function explainWithAi(path,problem){
+  openView('ai');
+  const text='Explain this error simply: '+path+' line '+problem.line+': '+problem.message
+    +'. Why does it happen and how do I fix it?';
+  if(window.__ai&&window.__ai.send) window.__ai.send(text);
+}
+/* ---------- Lightbulb (Quick Fix), VS Code style ---------- */
+const BULB_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.4 1 2.3h6c0-.9.4-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg>';
+let bulbEl=null,bulbMenuEl=null,bulbProblem=null,bulbDecorations=[];
+function ensureBulb(){
+  if(bulbEl) return;
+  bulbEl=document.createElement('button');
+  bulbEl.id='quickfix-bulb';
+  bulbEl.title='Quick Fix';
+  bulbEl.setAttribute('aria-label','Quick Fix');
+  bulbEl.innerHTML=BULB_SVG;
+  bulbEl.classList.add('hidden');
+  document.body.appendChild(bulbEl);
+  bulbMenuEl=document.createElement('div');
+  bulbMenuEl.id='quickfix-menu';
+  bulbMenuEl.classList.add('hidden');
+  document.body.appendChild(bulbMenuEl);
+  bulbEl.addEventListener('click',e=>{ e.stopPropagation(); toggleBulbMenu(); });
+  document.addEventListener('pointerdown',e=>{
+    if(bulbMenuEl&&!bulbMenuEl.classList.contains('hidden')
+       &&!bulbMenuEl.contains(e.target)&&e.target!==bulbEl&&!bulbEl.contains(e.target)){
+      bulbMenuEl.classList.add('hidden');
+    }
+  });
+}
+function problemAtCursor(){
+  if(!editor||!state.active||state.active==='welcome') return null;
+  const errs=diagByPath.get(state.active)||[];
+  if(!errs.length) return null;
+  const pos=editor.getPosition(); if(!pos) return null;
+  return errs.find(e=>e.line===pos.lineNumber)
+      ||errs.find(e=>Math.abs(e.line-pos.lineNumber)<=1)
+      ||null;
+}
+function updateLightbulb(){
+  ensureBulb();
+  const p=problemAtCursor();
+  bulbProblem=p;
+  if(!p||!editor){ bulbEl.classList.add('hidden'); bulbMenuEl.classList.add('hidden'); return; }
+  const coords=editor.getScrolledVisiblePosition({lineNumber:p.line,column:1});
+  const wrap=$('#monaco'); if(!coords||!wrap){ bulbEl.classList.add('hidden'); return; }
+  const rect=wrap.getBoundingClientRect();
+  if(coords.top<-10||coords.top>rect.height){ bulbEl.classList.add('hidden'); return; }
+  bulbEl.style.left=(rect.left+2)+'px';
+  bulbEl.style.top=(rect.top+coords.top-2)+'px';
+  bulbEl.classList.remove('hidden');
+}
+function toggleBulbMenu(forceOpen){
+  if(!bulbProblem) return;
+  if(!forceOpen&&!bulbMenuEl.classList.contains('hidden')){ bulbMenuEl.classList.add('hidden'); return; }
+  const p=bulbProblem,path=state.active;
+  bulbMenuEl.innerHTML='';
+  const head=document.createElement('div');
+  head.className='qf-head';
+  head.textContent='Line '+p.line+': '+p.message;
+  bulbMenuEl.appendChild(head);
+  const addItem=(label,fn,cls)=>{
+    const b=document.createElement('button');
+    b.className='qf-item '+(cls||'');
+    b.textContent=label;
+    b.onclick=()=>{ bulbMenuEl.classList.add('hidden'); fn(); };
+    bulbMenuEl.appendChild(b);
+  };
+  const fixList=p.fixes&&p.fixes.length?p.fixes:(p.fix?[p.fix]:[]);
+  fixList.forEach(fx=>addItem('Quick Fix: '+fx.label,()=>applyQuickFix(path,{...p,fix:fx}),'qf-fix'));
+  addItem('Fix with AI',()=>fixWithAi(path,p));
+  addItem('Explain error',()=>explainWithAi(path,p));
+  addItem('Ignore',()=>{});
+  const rect=bulbEl.getBoundingClientRect();
+  bulbMenuEl.style.left=Math.min(rect.left+34,window.innerWidth-250)+'px';
+  bulbMenuEl.style.top=Math.min(rect.bottom+6,window.innerHeight-240)+'px';
+  bulbMenuEl.classList.remove('hidden');
+}
+function applyQuickFix(path,p){
+  if(!p.fix||state.files[path]===undefined) return;
+  const model=models[path];
+  const fix=p.fix;
+  const edit=(range,text)=>{
+    if(model&&window.monaco){
+      model.pushEditOperations([], [{range,text}], ()=>null);
+      state.files[path]=model.getValue();
+    }else{
+      state.files[path]=text(state.files[path]);
+    }
+  };
+  if(fix.kind==='append-line'){
+    const lineText=model?model.getLineContent(fix.line):state.files[path].split('\n')[fix.line-1]||'';
+    edit(new monaco.Range(fix.line,lineText.length+1,fix.line,lineText.length+1),fix.text);
+  }else if(fix.kind==='append-eof'){
+    const lines=state.files[path].split('\n');
+    edit(new monaco.Range(lines.length,(lines[lines.length-1]||'').length+1,
+      lines.length,(lines[lines.length-1]||'').length+1),fix.text);
+  }else if(fix.kind==='insert-before-line'){
+    edit(new monaco.Range(fix.line,1,fix.line,1),fix.text);
+  }else if(fix.kind==='indent-line'){
+    edit(new monaco.Range(fix.line,1,fix.line,1),'    ');
+  }else if(fix.kind==='dedent-line'){
+    const lineText=model?model.getLineContent(fix.line):'';
+    const remove=Math.min(4,(lineText.match(/^ */)||[''])[0].length);
+    if(remove) edit(new monaco.Range(fix.line,1,fix.line,remove+1),'');
+  }else if(fix.kind==='replace-range'){
+    edit(new monaco.Range(fix.line,fix.col,fix.line,fix.endCol),fix.text);
+  }else if(fix.kind==='prepend-stub'){
+    const ext=(path.split('.').pop()||'').toLowerCase();
+    const stub=ext==='py'?('def '+fix.name+'(*args, **kwargs):\n    pass\n\n\n')
+      :('function '+fix.name+'() {}\n\n');
+    edit(new monaco.Range(1,1,1,1),stub);
+  }else if(fix.kind==='css-colon'){
+    const lineText=model?model.getLineContent(fix.line):'';
+    const m=lineText.match(/^(\s*[a-zA-Z-]+)(\s+)/);
+    if(m) edit(new monaco.Range(fix.line,m[1].length+1,fix.line,m[1].length+1+m[2].length),': ');
+  }
+  save(); renderTabs();
+  toast('Quick fix applied');
+  setTimeout(()=>{ checkPath(path).then(()=>updateLightbulb()); },80);
+  if(editor) editor.focus();
+}
+(function initLightbulb(){
+  ensureBulb();
+  const hook=()=>{
+    if(!editor){ setTimeout(hook,400); return; }
+    editor.onDidChangeCursorPosition(()=>updateLightbulb());
+    editor.onDidScrollChange(()=>updateLightbulb());
+    editor.onDidChangeModel(()=>setTimeout(updateLightbulb,80));
+    /* check the starting file once the editor is ready */
+    if(state.active&&state.active!=='welcome') scheduleCheck(state.active);
+    updateLightbulb();
+  };
+  hook();
+  window.addEventListener('resize',()=>updateLightbulb());
+})();
+window.__diag={checkCodeSync,checkPath,getProblems:allProblems,
+  getFor:path=>diagByPath.get(path)||[],applyQuickFix,updateLightbulb,
+  bulbVisible:()=>!!(bulbEl&&!bulbEl.classList.contains('hidden'))};
+
+/* ============================================================
+   v2.0 — Workspace Terminal
+   Type commands that operate on the project files in the app:
+   help ls cd pwd mkdir touch cat echo cp mv rm tree open run
+   python php node sql …  History (↑/↓ + buttons), Tab completion,
+   Ctrl+C. This is a workspace terminal, NOT the Android OS shell;
+   the SSH terminal (xterm) stays separate and unchanged.
+   ============================================================ */
+let termMode='workspace';        /* 'workspace' | 'ssh' */
+let wsCwd='';                    /* '' = project root */
+let wsHistory=[];
+try{ wsHistory=JSON.parse(localStorage.getItem('vscode-term-history')||'[]'); }catch(e){ wsHistory=[]; }
+let wsHistIdx=-1, wsRunning=false, wsCancelled=false, wsSqlMode=false, wsInitDone=false;
+const WS_COMMANDS=['help','ls','cd','pwd','mkdir','touch','cat','echo','cp','mv','rm','tree',
+  'clear','open','run','python','python3','php','node','js','sql','history','date','whoami','version','exit'];
+
+function wsPromptText(){
+  return '~/project'+(wsCwd?'/'+wsCwd:'')+(wsSqlMode?' sql>':' $');
+}
+function wsPrint(text,cls){
+  const o=$('#ws-term-output'); if(!o) return;
+  const span=document.createElement('span');
+  if(cls) span.className=cls;
+  span.textContent=text;
+  o.appendChild(span);
+  o.scrollTop=o.scrollHeight;
+}
+function wsPrintln(text,cls){ wsPrint((text??'')+'\n',cls); }
+function setTermMode(mode){
+  termMode=mode;
+  $('#term-mode-workspace').classList.toggle('active',mode==='workspace');
+  $('#term-mode-ssh').classList.toggle('active',mode==='ssh');
+  $('#ws-terminal').classList.toggle('hidden',mode!=='workspace');
+  $('#terminal').classList.toggle('hidden',mode!=='ssh');
+  $('#extra-keys').classList.toggle('hidden',mode!=='ssh');
+  $('#term-mode-note').textContent=mode==='workspace'
+    ?'Project files only — not the Android OS shell'
+    :'Real shell on your laptop/server via SSH';
+  if(mode==='ssh'){ ensureTerminal(); setTimeout(()=>{ fitTerminal(); if(term) term.focus(); },80); }
+  else{ initWorkspaceTerminal(); }
+  if(editor) setTimeout(()=>editor.layout(),30);
+}
+function initWorkspaceTerminal(){
+  const prompt=$('#ws-term-prompt');
+  if(prompt) prompt.textContent=wsPromptText();
+  if(wsInitDone) return;
+  wsInitDone=true;
+  wsPrintln('VS Code Editor — Workspace Terminal','sys');
+  wsPrintln('Commands work on your project files in this app (not the Android OS). Type "help".','sys');
+  wsPrintln('For a real shell on your laptop/server, use the SSH Terminal tab.','sys');
+}
+$('#term-mode-workspace').onclick=()=>setTermMode('workspace');
+$('#term-mode-ssh').onclick=()=>setTermMode('ssh');
+
+/* ----- path helpers over state.files / state.folders ----- */
+function wsDirs(){
+  const dirs=new Set(state.folders||[]);
+  Object.keys(state.files).forEach(p=>{
+    const parts=p.split('/');
+    for(let i=1;i<parts.length;i++) dirs.add(parts.slice(0,i).join('/'));
+  });
+  return dirs;
+}
+function wsResolve(p){
+  if(!p||p==='~'||p==='~/project') return '';
+  if(p.startsWith('~/project/')) p=p.slice('~/project/'.length);
+  else if(p.startsWith('~/')) p=p.slice(2);
+  else if(p.startsWith('/')) p=p.replace(/^\/+/,'');
+  else p=wsCwd?wsCwd+'/'+p:p;
+  const out=[];
+  p.split('/').forEach(part=>{
+    if(!part||part==='.') return;
+    if(part==='..') out.pop();
+    else out.push(part);
+  });
+  return out.join('/');
+}
+function wsIsDir(p){ return p===''||wsDirs().has(p); }
+function wsIsFile(p){ return state.files[p]!==undefined; }
+function wsList(dir){
+  const dirs=new Set(),files=[];
+  const prefix=dir?dir+'/':'';
+  wsDirs().forEach(d=>{
+    if(dir===''&&!d.includes('/')) dirs.add(d);
+    else if(dir&&d.startsWith(prefix)&&!d.slice(prefix.length).includes('/')) dirs.add(d.slice(prefix.length));
+  });
+  Object.keys(state.files).forEach(p=>{
+    if(dir===''&&!p.includes('/')) files.push(p);
+    else if(dir&&p.startsWith(prefix)&&!p.slice(prefix.length).includes('/')) files.push(p.slice(prefix.length));
+  });
+  return {dirs:[...dirs].sort(),files:files.sort()};
+}
+function wsSyncModel(path){
+  if(models[path]&&models[path].getValue()!==state.files[path]){
+    models[path].setValue(state.files[path]);
+  }
+  if(typeof scheduleCheck==='function') scheduleCheck(path);
+}
+function wsAfterFsChange(){
+  save(); renderTree(); renderTabs();
+}
+/* ----- argument parsing (quotes respected) ----- */
+function wsParse(line){
+  const args=[]; let cur='',quote=null,started=false;
+  for(let i=0;i<line.length;i++){
+    const ch=line[i];
+    if(quote){
+      if(ch===quote) quote=null;
+      else if(ch==='\\'&&quote==='"'&&i+1<line.length) cur+=line[++i];
+      else cur+=ch;
+    }else if(ch==='"'||ch==="'"){ quote=ch; started=true; }
+    else if(/\s/.test(ch)){ if(started||cur){ args.push(cur); cur=''; started=false; } }
+    else{ cur+=ch; started=true; }
+  }
+  if(started||cur) args.push(cur);
+  return args;
+}
+/* Run a runner with Output captured into the workspace terminal. */
+async function wsCapture(fn){
+  const origOut=out,origOutLine=outLine,origShowPanel=showPanel,origSetStatus=setRunStatus;
+  out=(text,cls)=>wsPrint(text,cls==='err'?'err':undefined);
+  outLine=(text,cls)=>wsPrintln(text,cls==='err'?'err':undefined);
+  showPanel=which=>{ if(which==='terminal') origShowPanel('terminal'); };
+  setRunStatus=text=>{ if(text) wsPrintln(text,'sys'); };
+  try{ await fn(); }
+  finally{ out=origOut; outLine=origOutLine; showPanel=origShowPanel; setRunStatus=origSetStatus; }
+}
+async function wsRunFile(path,force){
+  if(!wsIsFile(path)){ wsPrintln('run: no such file: '+path,'err'); return; }
+  if(!force&&typeof checkPath==='function'){
+    const errs=(await checkPath(path,{precise:true}).catch(()=>[]))
+      .filter(e=>e.severity!=='warning');
+    if(errs.length){
+      wsPrintln(path+':'+errs[0].line+': '+(errs[0].message),'err');
+      wsPrintln('Not run — fix the error (see Problems / lightbulb), or use: run --force '+path.split('/').pop(),'sys');
+      return;
+    }
+  }
+  await wsCapture(()=>runFile(path,{terminal:true}));
+}
+const WS_HELP=[
+  'Workspace Terminal — commands for your project files:',
+  '  help                 this list',
+  '  ls [folder]          list files        cd <folder>   change folder (cd .. / cd ~)',
+  '  pwd                  current folder    tree          project tree',
+  '  mkdir <folder>       new folder        touch <file>  new empty file',
+  '  cat <file>           show file         echo text > <file>   write file (>> appends)',
+  '  cp <from> <to>       copy              mv <from> <to>      move/rename',
+  '  rm <file>            delete file       rm -r <folder>      delete folder',
+  '  open <file>          open in editor    clear         clear terminal',
+  '  run <file>           run file (run --force <file> skips the error check)',
+  '  python <file.py>     run Python        python -c "print(1)"',
+  '  php <file.php>       run PHP           php -r "echo 1;"',
+  '  php artisan route:list | serve | migrate',
+  '  node <file.js>       run JavaScript    sql <file.sql> | sql  (SQL mode, exit to leave)',
+  '  history              past commands     ↑ / ↓ recall, Tab completes names',
+  'This terminal works on project files inside the app — it is not the Android OS shell.',
+  'For a real shell, use the SSH Terminal tab (Remote - SSH).'
+].join('\n');
+
+async function wsExec(rawLine){
+  const line=(rawLine||'').trim();
+  wsPrintln(wsPromptText()+' '+rawLine,'cmd');
+  if(!line) return;
+  if(wsHistory[wsHistory.length-1]!==line){
+    wsHistory.push(line); wsHistory=wsHistory.slice(-100);
+    try{ localStorage.setItem('vscode-term-history',JSON.stringify(wsHistory)); }catch(e){}
+  }
+  wsHistIdx=-1;
+  if(wsSqlMode&&line.toLowerCase()!=='exit'){
+    wsRunning=true;
+    try{ await wsCapture(()=>runSql(line,'query.sql')); }
+    finally{ wsRunning=false; }
+    return;
+  }
+  /* redirection: echo/cat ... > file  or  >> file */
+  let redirect=null,append=false,cmdLine=line;
+  const redir=line.match(/^(.*?)\s*(>>|>)\s*("[^"]+"|'[^']+'|\S+)\s*$/);
+  if(redir&&/^(echo|cat)\b/.test(line)){
+    cmdLine=redir[1]; append=redir[2]==='>>';
+    redirect=wsResolve(redir[3].replace(/^["']|["']$/g,''));
+  }
+  const args=wsParse(cmdLine);
+  const cmd=(args[0]||'').toLowerCase();
+  const rest=args.slice(1);
+  wsRunning=true; wsCancelled=false;
+  try{
+    switch(cmd){
+      case 'help': wsPrintln(WS_HELP); break;
+      case 'clear': $('#ws-term-output').innerHTML=''; break;
+      case 'pwd': wsPrintln('/project'+(wsCwd?'/'+wsCwd:'')); break;
+      case 'whoami': wsPrintln('migdad'); break;
+      case 'date': wsPrintln(new Date().toString()); break;
+      case 'version': wsPrintln('VS Code by Migdad Abbas 2.1 — Workspace Terminal'); break;
+      case 'history': wsHistory.forEach((h,i)=>wsPrintln(String(i+1).padStart(4)+'  '+h)); break;
+      case 'ls':{
+        const target=wsResolve(rest[0]||'.');
+        if(wsIsFile(target)){ wsPrintln(target.split('/').pop()); break; }
+        if(!wsIsDir(target)){ wsPrintln('ls: no such folder: '+(rest[0]||target),'err'); break; }
+        const {dirs,files}=wsList(target);
+        const names=dirs.map(d=>d+'/').concat(files);
+        wsPrintln(names.length?names.join('  '):'(empty)');
+        break;
+      }
+      case 'cd':{
+        const target=wsResolve(rest[0]||'~');
+        if(!wsIsDir(target)){ wsPrintln('cd: no such folder: '+(rest[0]||''),'err'); break; }
+        wsCwd=target;
+        break;
+      }
+      case 'tree':{
+        const walk=(dir,indent)=>{
+          const {dirs,files}=wsList(dir);
+          dirs.forEach(d=>{ wsPrintln(indent+d+'/'); walk(dir?dir+'/'+d:d,indent+'  '); });
+          files.forEach(f=>wsPrintln(indent+f));
+        };
+        wsPrintln('.'); walk(wsCwd,'  ');
+        break;
+      }
+      case 'mkdir':{
+        if(!rest[0]){ wsPrintln('mkdir: missing folder name','err'); break; }
+        const target=wsResolve(rest[0]);
+        if(wsIsDir(target)||wsIsFile(target)){ wsPrintln('mkdir: already exists: '+rest[0],'err'); break; }
+        state.folders=state.folders||[]; state.folders.push(target);
+        wsAfterFsChange();
+        break;
+      }
+      case 'touch':{
+        if(!rest[0]){ wsPrintln('touch: missing file name','err'); break; }
+        const target=wsResolve(rest[0]);
+        if(!wsIsFile(target)){ state.files[target]=''; wsAfterFsChange(); wsSyncModel(target); }
+        break;
+      }
+      case 'cat':{
+        if(!rest[0]){ wsPrintln('cat: missing file name','err'); break; }
+        const target=wsResolve(rest[0]);
+        if(!wsIsFile(target)){ wsPrintln('cat: no such file: '+rest[0],'err'); break; }
+        if(redirect!==null){
+          state.files[redirect]=(append?(state.files[redirect]||''):'')+state.files[target];
+          wsAfterFsChange(); wsSyncModel(redirect);
+        }else wsPrint(state.files[target].endsWith('\n')||!state.files[target]
+          ?state.files[target]:state.files[target]+'\n');
+        break;
+      }
+      case 'echo':{
+        const text=rest.join(' ');
+        if(redirect!==null){
+          state.files[redirect]=(append?(state.files[redirect]||''):'')+text+'\n';
+          wsAfterFsChange(); wsSyncModel(redirect);
+        }else wsPrintln(text);
+        break;
+      }
+      case 'cp': case 'mv':{
+        if(rest.length<2){ wsPrintln(cmd+': usage: '+cmd+' <from> <to>','err'); break; }
+        const from=wsResolve(rest[0]); let to=wsResolve(rest[1]);
+        if(wsIsDir(to)) to=to+'/'+from.split('/').pop();
+        if(wsIsFile(from)){
+          state.files[to]=state.files[from];
+          if(cmd==='mv'&&to!==from){
+            delete state.files[from];
+            if(state.open.includes(from)) state.open[state.open.indexOf(from)]=to;
+            if(state.active===from) state.active=to;
+            if(models[from]){ models[to]=models[from]; delete models[from]; }
+          }
+          wsAfterFsChange(); wsSyncModel(to);
+          if(state.active===to) activate(to);
+        }else if(wsIsDir(from)&&from){
+          const prefix=from+'/';
+          Object.keys(state.files).filter(p=>p.startsWith(prefix)).forEach(p=>{
+            state.files[to+'/'+p.slice(prefix.length)]=state.files[p];
+            if(cmd==='mv') delete state.files[p];
+          });
+          state.folders=(state.folders||[]).filter(f=>f!==from&&!f.startsWith(prefix));
+          if(cmd==='cp') state.folders.push(to);
+          else{ state.folders.push(to); if(wsCwd===from) wsCwd=to; }
+          wsAfterFsChange();
+        }else wsPrintln(cmd+': no such file or folder: '+rest[0],'err');
+        break;
+      }
+      case 'rm':{
+        const recursive=rest.includes('-r')||rest.includes('-rf')||rest.includes('-fr');
+        const name=rest.find(a=>!a.startsWith('-'));
+        if(!name){ wsPrintln('rm: missing name','err'); break; }
+        const target=wsResolve(name);
+        if(wsIsFile(target)){
+          delete state.files[target];
+          if(models[target]){ models[target].dispose(); delete models[target]; }
+          diagByPath.delete(target);
+          if(state.open.includes(target)) closeTab(target);
+          wsAfterFsChange(); renderProblems();
+        }else if(wsIsDir(target)&&target){
+          if(!recursive){ wsPrintln('rm: '+name+' is a folder — use rm -r '+name,'err'); break; }
+          const prefix=target+'/';
+          Object.keys(state.files).filter(p=>p.startsWith(prefix)).forEach(p=>{
+            delete state.files[p];
+            if(models[p]){ models[p].dispose(); delete models[p]; }
+            diagByPath.delete(p);
+          });
+          state.folders=(state.folders||[]).filter(f=>f!==target&&!f.startsWith(prefix));
+          state.open=state.open.filter(p=>p==='welcome'||state.files[p]!==undefined);
+          if(!state.open.length) state.open=['welcome'];
+          if(state.active.startsWith(prefix)) state.active=state.open[state.open.length-1];
+          if(wsCwd===target||wsCwd.startsWith(prefix)) wsCwd='';
+          wsAfterFsChange(); activate(state.active); renderProblems();
+        }else wsPrintln('rm: no such file or folder: '+name,'err');
+        break;
+      }
+      case 'open': case 'code':{
+        if(!rest[0]){ wsPrintln('open: missing file name','err'); break; }
+        const target=wsResolve(rest[0]);
+        if(!wsIsFile(target)){ wsPrintln('open: no such file: '+rest[0],'err'); break; }
+        openFile(target);
+        break;
+      }
+      case 'run':{
+        const force=rest.includes('--force');
+        const name=rest.find(a=>!a.startsWith('-'));
+        if(!name){ wsPrintln('run: usage: run <file>','err'); break; }
+        await wsRunFile(wsResolve(name),force);
+        break;
+      }
+      case 'python': case 'python3':{
+        if(rest[0]==='-c'){
+          const code=rest.slice(1).join(' ');
+          await wsCapture(()=>runPython(code,'<terminal>'));
+        }else if(rest[0]) await wsRunFile(wsResolve(rest[0]),rest.includes('--force'));
+        else wsPrintln('python: usage: python <file.py>  or  python -c "print(1)"','err');
+        break;
+      }
+      case 'php':{
+        if(rest[0]==='-r'){
+          let code=rest.slice(1).join(' ');
+          if(!code.trim().startsWith('<?php')) code='<?php '+code;
+          await wsCapture(()=>runPhp(code,'terminal.php',{terminal:true}));
+        }else if(rest[0]==='artisan'){
+          const sub=rest[1]||'';
+          if(sub==='route:list'){
+            const routes=Object.keys(state.files).filter(p=>p.endsWith('routes/web.php'));
+            if(!routes.length){ wsPrintln('No Laravel routes file (routes/web.php) in this project.','err'); break; }
+            wsPrintln('Method   URI');
+            routes.forEach(rp=>{
+              const src=state.files[rp];
+              const re=/Route::(get|post|put|patch|delete|resource)\s*\(\s*['"]([^'"]+)['"]/g; let m;
+              while((m=re.exec(src))) wsPrintln(m[1].toUpperCase().padEnd(9)+'/'+m[2].replace(/^\//,''));
+            });
+          }else if(sub==='serve'){
+            const index=Object.keys(state.files).find(p=>p.endsWith('index.php')&&!isLaravelPhp(state.files[p],p));
+            wsPrintln('Laravel framework does not run inside the app. Serving plain PHP preview instead:','sys');
+            if(index) await wsRunFile(index,true);
+            else wsPrintln('No plain index.php found to preview.','err');
+          }else if(sub==='migrate'){
+            wsPrintln('migrate needs a real Laravel + database server — export the project to a host for that.','err');
+          }else wsPrintln('php artisan: supported here: route:list, serve, migrate','err');
+        }else if(rest[0]) await wsRunFile(wsResolve(rest[0]),rest.includes('--force'));
+        else wsPrintln('php: usage: php <file.php>  or  php -r "echo 1;"','err');
+        break;
+      }
+      case 'node': case 'js':{
+        if(rest[0]==='-e'){
+          await wsCapture(async()=>runJs(rest.slice(1).join(' '),'<terminal>'));
+        }else if(rest[0]) await wsRunFile(wsResolve(rest[0]),rest.includes('--force'));
+        else wsPrintln('node: usage: node <file.js>','err');
+        break;
+      }
+      case 'sql':{
+        if(rest[0]){
+          const target=wsResolve(rest[0]);
+          if(wsIsFile(target)) await wsCapture(()=>runSql(state.files[target],target));
+          else await wsCapture(()=>runSql(rest.join(' '),'query.sql'));
+        }else{
+          wsSqlMode=true;
+          wsPrintln('SQL mode (SQLite pack). Type SQL statements, "exit" to leave.','sys');
+        }
+        break;
+      }
+      case 'exit':{
+        if(wsSqlMode){ wsSqlMode=false; wsPrintln('Left SQL mode.','sys'); }
+        else wsPrintln('Workspace terminal stays open — close the panel with ✕.','sys');
+        break;
+      }
+      default:
+        wsPrintln(cmd+': command not found in workspace terminal. Type "help".','err');
+        wsPrintln('(For system commands like apt/nmap, connect via SSH Terminal.)','sys');
+    }
+  }catch(e){
+    wsPrintln('Error: '+String(e.message||e),'err');
+  }finally{
+    wsRunning=false;
+    const prompt=$('#ws-term-prompt');
+    if(prompt) prompt.textContent=wsPromptText();
+    const o=$('#ws-term-output'); if(o) o.scrollTop=o.scrollHeight;
+  }
+}
+function wsComplete(input){
+  const value=input.value;
+  const parts=value.split(/\s+/);
+  const last=parts[parts.length-1]||'';
+  let candidates=[];
+  if(parts.length<=1) candidates=WS_COMMANDS.filter(c=>c.startsWith(last));
+  else{
+    const slash=last.lastIndexOf('/');
+    const dirPart=slash>=0?last.slice(0,slash+1):'';
+    const base=slash>=0?last.slice(slash+1):last;
+    const dir=wsResolve(dirPart||'.');
+    if(wsIsDir(dir)){
+      const {dirs,files}=wsList(dir);
+      candidates=dirs.map(d=>dirPart+d+'/').concat(files.map(f=>dirPart+f))
+        .filter(c=>c.startsWith(last));
+    }
+  }
+  if(candidates.length===1){
+    parts[parts.length-1]=candidates[0];
+    input.value=parts.join(' ')+(candidates[0].endsWith('/')?'':' ');
+  }else if(candidates.length>1){
+    wsPrintln(wsPromptText()+' '+value,'cmd');
+    wsPrintln(candidates.join('  '));
+  }
+}
+function wsRecall(dir){
+  const input=$('#ws-term-input'); if(!input||!wsHistory.length) return;
+  if(wsHistIdx<0) wsHistIdx=wsHistory.length;
+  wsHistIdx=Math.max(0,Math.min(wsHistory.length,wsHistIdx+dir));
+  input.value=wsHistIdx>=wsHistory.length?'':wsHistory[wsHistIdx];
+  input.focus();
+}
+(function initWsTerminalUi(){
+  const input=$('#ws-term-input');
+  if(!input) return;
+  input.addEventListener('keydown',async e=>{
+    if(e.key==='Enter'){
+      const v=input.value; input.value='';
+      await wsExec(v);
+      input.focus();
+    }else if(e.key==='ArrowUp'){ e.preventDefault(); wsRecall(-1); }
+    else if(e.key==='ArrowDown'){ e.preventDefault(); wsRecall(1); }
+    else if(e.key==='Tab'){ e.preventDefault(); wsComplete(input); }
+    else if(e.key==='c'&&e.ctrlKey){ e.preventDefault(); wsInterrupt(); }
+    else if(e.key==='l'&&e.ctrlKey){ e.preventDefault(); $('#ws-term-output').innerHTML=''; }
+  });
+  $('#ws-term-history').onclick=()=>wsRecall(-1);
+  $('#ws-term-history-down').onclick=()=>wsRecall(1);
+  $('#ws-term-tab').onclick=()=>{ wsComplete(input); input.focus(); };
+  $('#ws-term-ctrlc').onclick=()=>wsInterrupt();
+  $('#ws-term-output').addEventListener('click',()=>input.focus());
+})();
+function wsInterrupt(){
+  if(wsRunning){
+    wsCancelled=true;
+    wsPrintln('^C','err');
+    wsPrintln('(Interrupt sent. A long Python/PHP run may finish its current step first.)','sys');
+  }else{
+    const input=$('#ws-term-input');
+    if(input&&input.value){ wsPrintln(wsPromptText()+' '+input.value+'^C','cmd'); input.value=''; }
+  }
+}
+/* SSH extra keys also drive the workspace terminal when it is showing */
+document.querySelectorAll('#extra-keys button').forEach(b=>{
+  b.addEventListener('click',()=>{
+    if(termMode!=='workspace') return;
+    const k=b.dataset.key;
+    if(k==='up') wsRecall(-1);
+    else if(k==='down') wsRecall(1);
+    else if(k==='tab'){ const i=$('#ws-term-input'); wsComplete(i); i.focus(); }
+  });
+});
+window.__term={exec:wsExec,getCwd:()=>wsCwd,setMode:setTermMode,
+  history:()=>wsHistory.slice(),
+  output:()=>($('#ws-term-output')||{}).textContent||''};
